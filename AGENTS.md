@@ -1,0 +1,135 @@
+# SPD-AI handover
+
+## Project overview
+
+Build an independent hybrid reinforcement learning player capable of completing official Shattered Pixel Dungeon with a fixed Rogue build. This repository contains the initial specifications and build validator. Read the detailed documents before implementing a subsystem.
+
+## Supported Platform
+
+- Current target: Windows desktop only.
+- Other platforms: Out of scope.
+- Do not modify unrelated platform modules.
+- Do not introduce cross-platform compatibility work.
+- Future platform support requires explicit user approval.
+
+These restrictions apply to every coding agent, including development, tests, execution, setup, documentation and build configuration. Use Windows PowerShell commands. Do not change Android, iOS, Linux, macOS or other platform code or builds. Prefer separate Windows integration code in this repository. Before any shared-source edit inspect all consuming platforms. If unavoidable, document why, affected components, behavioral impact on other platforms and how to isolate or reverse the change.
+
+## Non-negotiable constraints
+
+- No Shatterfish code, architecture, bots, dependencies or training infrastructure. Use only the official game as the game foundation. Design all AI-side components independently.
+- Rogue only, Assassin only, Smoke Bomb only. Enforce the exact JSON targets. Never silently alter the build, randomize selections, exceed ranks, allocate alternatives or inject progression.
+- Never expose unseen enemies, secret terrain, hidden traps, unrevealed items, private stats or unexplored information through observations, masks, rewards, errors, logs or terminal data.
+- Verify mechanics in the pinned source and supplied references. Label unresolved behavior. No generic LLM gameplay training.
+- Preserve original game files, personal saves, badges and preferences. Keep upstream sources, local screenshots and packaged binaries outside Git.
+- The user requested separate meaningful commits and a push after each major change to [origin](https://github.com/Sathvik071404/SPD-AI) on `main`. Check status first, stage only intended files and verify the remote. Preserve unrelated work and history.
+
+## Technology stack
+
+Official Java desktop game and our planned Java adapter, UTF-8 JSON lines, Python client, Gymnasium environment, NumPy encoding, PyTorch network, Stable-Baselines3 PPO with sb3-contrib MaskablePPO, TensorBoard metrics. Only Python's standard library is required for the current tests.
+
+## Current architecture
+
+Proposed Windows child JVM with a dedicated profile, game-thread input and immutable public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` and `get_game_status`. Java validates visible action candidates. Python will enforce progression and train a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No bridge, environment, network or training exists.
+
+## Fixed Rogue build
+
+[config/rogue_build.json](config/rogue_build.json) version 1 targets game 4.0.3, code 932. A release profile needs Rogue unlocked via 10 surprise attacks in one eligible game. Start Rogue without subclass or armor ability. Choose Assassin with Tengu's Mask and Smoke Bomb with the Dwarf King's Crown on worn armor.
+
+| Tier | Targets | Total |
+|---|---|---:|
+| 1 | Protective Shadows 2, Sucker Punch 1, Cached Rations 2 | 5 |
+| 2 | Mystical Meal 1, Inscribed Stealth 2, Wide Search 1, Silent Steps 2 | 6 |
+| 3 | Enhanced Lethality 3, Assassin's Reach 3, Enhanced Rings 2 | 8 |
+| 4 | Hasty Retreat 4, Body Replacement 2, Heroic Energy 4 | 10 |
+
+13 talents, 29 ranks. Leave surplus points unused. Purchase order is undecided. JSON member order is not a purchase schedule.
+
+## Repository structure
+
+- [Rogue mechanics](docs/ROGUE_MECHANICS_SPEC.md) covers source locations, every selected rank, interactions and screenshot comparison.
+- [Game adapter](docs/GAME_ADAPTER_SPEC.md) covers the lifecycle, protocol, visibility rules and integration acceptance tests.
+- [Agent actions](docs/AGENT_ACTION_SPEC.md) defines 32 proposed inputs, prompt handling and masking.
+- [AI architecture](docs/AI_ARCHITECTURE.md) covers encoding, environment semantics, PPO and evaluation.
+- [Build validation](tests/test_rogue_build.py) independently pins metadata, selections, ranks, budgets and unlocks.
+- Root `README.md` and `LICENSE` came from the existing repository and remain unchanged.
+
+## Completed work
+
+Initial specification milestone, 2026-12-16. Cloned the existing main branch into `C:\SPD-AI`. Verified [official v4.0.3](https://github.com/00-Evan/shattered-pixel-dungeon/releases/tag/v4.0.3) at `0fbf411d7e785c4cd99e2459d5361e2c534d65f6`. Compared 1,444 local files with Git blob hashes for Java and properties under core/src and desktop/src plus root build.gradle. Zero differences. Inspected Windows package metadata and all 24 JPGs. No upstream edits or gameplay session.
+
+Created the seven files listed here including this handover. Pushed build and tests (`dd4fdb8`), mechanics and corrected crown label (`7ae9ac5`), bridge and action contracts with mechanics clarifications (`f3363d9`), and AI design (`c3b28f5`). This handover is the final specification commit. Use `git log -5 --oneline` to resolve it.
+
+## Current work
+
+Specification and configuration validation are complete. The next milestone is live Windows game-to-Python communication. Its acceptance criterion is a real isolated Rogue reset, repeatable observation, one wait and a status reply. No integration work has started.
+
+## Pending work
+
+Implement launcher and profile isolation, transport, player-safe observations, actions and prompts, leakage and lifecycle tests, progression controller, Gymnasium wrapper, scripted evaluation and finally training. Keep model work deferred until the interface is verified.
+
+## Decisions and rationale
+
+Version pinning keeps source references reproducible. A separate launcher should preserve upstream files. Snapshot revisions prevent stale actions. Public projections must precede mask creation. Freeze terminal data before death reveals secrets or victory identifies equipment. Distinguish genuine game endings from technical truncations.
+
+## Known issues
+
+- Launcher attachment, render-thread synchronization, pipe isolation and runtime dependencies are untested. No confirmed isolated profile or unlock. Custom seed UI also requires victory on release builds.
+- Source and screenshot details are static evidence. Confirm cloak billing, overlapping recharge, decoy self-targeting and timing in a Windows run. Cached Rations minimum depths compute to 2/4/6 despite the comment saying 2/4/7.
+- No tested ML dependency set, action capacity, training schedule, reward calibration or benchmark. Keep original repository and upstream licensing separate when planning distribution.
+
+## Build and execution instructions
+
+Use Git for Windows, PowerShell and Python 3. Verified locally with Git 2.56.1.windows.2, PowerShell 7.7.0 and Python 3.15.0. No compilation or package installation is required for this milestone. There is no runnable agent or verified game build command yet.
+
+```powershell
+Set-Location C:\SPD-AI
+git status -sb
+git remote -v
+git ls-remote origin refs/heads/main
+git ls-remote https://github.com/00-Evan/shattered-pixel-dungeon.git refs/tags/v4.0.3
+$src = "$HOME\Downloads\shattered-pixel-dungeon-4.0.3\shattered-pixel-dungeon-4.0.3"
+$win = "$HOME\Downloads\ShatteredPD-v4.0.3-Windows"
+$pics = "$HOME\Downloads\Pics"
+Get-Content "$src\build.gradle" | Select-String 'appVersionCode|appVersionName'
+Get-Item "$win\Shattered Pixel Dungeon.exe", "$win\app\core-4.0.3.jar", "$win\app\desktop-4.0.3.jar"
+Get-ChildItem $pics -File
+```
+
+These Downloads paths are local reference inputs. Tests do not require them. Use the official tag to recover missing source.
+
+## Testing instructions
+
+```powershell
+Set-Location C:\SPD-AI
+python -B -m json.tool config\rogue_build.json | Out-Null
+if ($LASTEXITCODE) { throw "Invalid JSON" }
+python -B -m unittest discover -s tests -v
+if ($LASTEXITCODE) { throw "Build validation failed" }
+git diff --check
+git diff --cached --check
+```
+
+Initial run record — `git clone https://github.com/Sathvik071404/SPD-AI.git .`, `git ls-remote`, temporary bare official tag clone with `git ls-tree -r HEAD`, PowerShell file and hash checks, `rg -n` source searches and screenshot review. Ran the commands above, `git add -- <files>`, `git commit -m "<milestone>"` and `git push origin main` per change. JSON parsed, 4/4 unit tests passed. Separate in-memory mutation probes rejected 12/12 invalid inputs. One-off documentation checks found 13 matching English talent labels, 32 unique action IDs, 77 referenced Java filenames and valid relative links. Only the four unit tests are checked in. No live gameplay, leakage, integration or training tests have run.
+
+## Next steps
+
+1. Recheck paths and source pin. Inspect DesktopLauncher, Windows app classpath, profile resolution, GameScene and Actor. Prove profile isolation before starting a run. Require a legitimate Rogue unlock.
+2. Build a Windows-only launcher and Python pipe probe. Verify framing, version checks, one request at a time, timeout and clean shutdown without altering upstream code.
+3. Exercise the four operations using a minimal visible snapshot and WAIT. Check two reads agree, duplicate writes do not double-step, and the personal profile remains untouched.
+4. Add paired hidden-state tests before expanding map, item and enemy fields. Cover prompts, end states and action masks incrementally. Verify fixed progression against the JSON.
+5. Freeze acquisition order and interface versions, then implement scripted evaluation and Gymnasium before authorizing any training work.
+
+## Agent handover protocol
+
+Every coding agent must follow this sequence.
+
+1. Read AGENTS.md before starting work.
+2. Inspect existing code before changing anything.
+3. Respect recorded decisions and constraints.
+4. Update AGENTS.md whenever a milestone, architecture, interface, dependency or implementation status changes. Update it before finishing substantial tasks.
+5. Record files created or modified.
+6. Record commands executed and actual test results.
+7. Record unresolved issues.
+8. Update next steps before finishing.
+9. Claim completion only for implemented and verified work.
+10. Leave a repository another agent can continue from. Keep detailed technical specifications in docs.
