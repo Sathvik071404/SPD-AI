@@ -29,7 +29,7 @@ Java adapter  ↔  UTF-8 JSON lines  ↔  Python client
 
 ## Environment contract
 
-Plan one isolated Windows process pair per worker. Begin with one game and a scripted client. Add workers only after save isolation, independent RNG, resource usage, shutdown and reset tests pass. Use guarded Python entry points for Windows process spawning. Select a mutually supported Windows Python and dependency set in a virtual environment when implementation starts. Pin tested versions, including CPU or GPU build. The Python used to validate JSON does not establish training compatibility.
+Plan one isolated Windows process pair per worker. Begin with one game and a scripted client. Add workers only after save isolation, independent RNG, resource usage, shutdown and reset tests pass. Use guarded Python entry points for Windows process spawning. Use a Windows Python 3.14 virtual environment for the bridge and ML. Verify and pin compatible dependencies, including CPU or GPU build, before training. Configuration and bridge tests alone cannot establish ML compatibility.
 
 Follow the [Gymnasium Env API](https://gymnasium.farama.org/api/env/).
 

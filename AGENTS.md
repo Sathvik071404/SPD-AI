@@ -21,7 +21,7 @@ These restrictions apply to every coding agent, including development, tests, ex
 - Never expose unseen enemies, secret terrain, hidden traps, unrevealed items, private stats or unexplored information through observations, masks, rewards, errors, logs or terminal data.
 - Verify mechanics in the pinned source and supplied references. Label unresolved behavior. No generic LLM gameplay training.
 - Preserve original game files, personal saves, badges and preferences. Keep upstream sources, local screenshots and packaged binaries outside Git.
-- The user requested separate meaningful commits and a push after each major change to [origin](https://github.com/Sathvik071404/SPD-AI) on `main`. Check status first, stage only intended files and verify the remote. Preserve unrelated work and history.
+- Keep `main` at Phase 1 checkpoint `ea0b58716f7a0d0485a49c964d6b25c41e5de17e`. Develop and push each meaningful milestone to [origin/spd-ai-windows](https://github.com/Sathvik071404/SPD-AI/tree/spd-ai-windows). Check status first, stage only intended files and verify the remote. Preserve unrelated work and history.
 
 ## Technology stack
 
@@ -61,7 +61,7 @@ Created the seven files listed here including this handover. Pushed build and te
 
 ## Current work
 
-Specification and configuration validation are complete. The next milestone is live Windows game-to-Python communication. Its acceptance criterion is a real isolated Rogue reset, repeatable observation, one wait and a status reply. No integration work has started.
+Phase 2 began 2026-12-17 on `spd-ai-windows` from the verified checkpoint. Added .python-version and .gitignore, updated this handover and docs/AI_ARCHITECTURE.md. Created the local venv and verified all four configuration tests with Python 3.14.11. Live acceptance requires an isolated Rogue reset, repeatable observation, one wait and a status reply.
 
 ## Pending work
 
@@ -79,10 +79,12 @@ Version pinning keeps source references reproducible. A separate launcher should
 
 ## Build and execution instructions
 
-Use Git for Windows, PowerShell and Python 3. Verified locally with Git 2.56.1.windows.2, PowerShell 7.7.0 and Python 3.15.0. No compilation or package installation is required for this milestone. There is no runnable agent or verified game build command yet.
+Use Git for Windows, PowerShell and Python 3.14 for the bridge and future ML environment. Python 3.15 only ran historical configuration tests. ML compatibility remains unverified. Local tools include Git 2.56.1.windows.2, PowerShell 7.7.0, Python 3.14.11 and JDK 25.
 
 ```powershell
 Set-Location C:\SPD-AI
+git switch spd-ai-windows
+py -3.14 -m venv .venv
 git status -sb
 git remote -v
 git ls-remote origin refs/heads/main
@@ -101,9 +103,9 @@ These Downloads paths are local reference inputs. Tests do not require them. Use
 
 ```powershell
 Set-Location C:\SPD-AI
-python -B -m json.tool config\rogue_build.json | Out-Null
+.\.venv\Scripts\python.exe -B -m json.tool config\rogue_build.json | Out-Null
 if ($LASTEXITCODE) { throw "Invalid JSON" }
-python -B -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
 if ($LASTEXITCODE) { throw "Build validation failed" }
 git diff --check
 git diff --cached --check
