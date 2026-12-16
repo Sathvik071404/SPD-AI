@@ -29,7 +29,7 @@ Official Java desktop game and Windows adapter, UTF-8 JSON lines and Python 3.14
 
 ## Current architecture
 
-Windows child JVM with a dedicated profile, game-thread input and public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` (WAIT only) and `get_game_status`. Java runs the real release game through LWJGL3 with its window hidden. Future Python work includes progression and a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No training environment or model exists.
+Windows child JVM with a dedicated profile, game-thread input and public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` (WAIT only) and `get_game_status`. Java runs the real release game through LWJGL3 with its window hidden by default. Future Python work includes progression and a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No training environment or model exists.
 
 ## Fixed Rogue build
 
@@ -53,7 +53,7 @@ Windows child JVM with a dedicated profile, game-thread input and public snapsho
 - [Build validation](tests/test_rogue_build.py) independently pins metadata, selections, ranks, budgets and unlocks.
 - [WindowsGame.java](bridge/java/WindowsGame.java) hosts the isolated release game. [Bridge.java](bridge/java/Bridge.java) owns decisions. [Protocol.java](bridge/java/Protocol.java) handles request framing and replay protection.
 - [client.py](bridge/client.py) builds and launches a private JVM. [demo.py](bridge/demo.py) runs the one-turn acceptance sequence.
-- Root `README.md` and `LICENSE` came from the existing repository and remain unchanged.
+- [README.md](README.md) gives the Windows quick start. [Bridge guard tests](tests/test_bridge_config.py) and [live integration tests](tests/live_bridge.py) protect this milestone. LICENSE remains unchanged.
 
 ## Completed work
 
@@ -61,7 +61,7 @@ Initial specification milestone, 2026-12-16. Cloned the existing main branch int
 
 Created the original seven files including this handover. Phase 1 commits covered build and tests (`dd4fdb8`), mechanics (`7ae9ac5`), contracts (`f3363d9`), AI design (`c3b28f5`) and handover (`ea0b587`).
 
-## Current work
+### Phase 2 · Windows bridge
 
 Phase 2 began 2026-12-17 on `spd-ai-windows` from the verified checkpoint. Added .python-version and .gitignore, updated this handover and docs/AI_ARCHITECTURE.md. Created the local venv and verified all four configuration tests with Python 3.14.11.
 
@@ -69,9 +69,15 @@ Added the three Java files above and corrected docs/GAME_ADAPTER_SPEC.md. Compil
 
 Added bridge/client.py and bridge/demo.py, tightened Protocol.java framing, added spectator display in WindowsGame.java and updated docs/GAME_ADAPTER_SPEC.md and docs/AGENT_ACTION_SPEC.md. Both demo commands below passed on Python 3.14.11 with Microsoft JDK 17. SHA-256 comparisons before and after matched all 227 Windows game files and 5 personal profile files.
 
+Added tests/test_bridge_config.py and tests/live_bridge.py. Updated README.md, docs/GAME_ADAPTER_SPEC.md and AGENTS.md. The six unit tests and three live tests passed, including a second WAIT after stale, replayed and invalid attempts, locked-profile refusal, malformed messages, timeout teardown and profile integrity.
+
+## Current work
+
+Phase 2 acceptance passed. The demo runs reset → two identical reads at tick 0 → one WAIT → updated observation at tick 1 → ready status. The next milestone is expanding the player-visible snapshot safely.
+
 ## Pending work
 
-Add the live regression tests, then extend observations, actions and prompts with leakage and lifecycle tests. Progression controller, Gymnasium, scripted evaluation and training remain pending.
+Extend observations, actions and prompts with leakage and lifecycle tests. Progression controller, Gymnasium, scripted evaluation and training remain pending.
 
 ## Decisions and rationale
 
@@ -85,7 +91,7 @@ Version pinning keeps source references reproducible. A separate launcher should
 
 ## Build and execution instructions
 
-Use Git for Windows, PowerShell and Python 3.14 for the bridge and future ML environment. Python 3.15 only ran historical configuration tests. ML compatibility remains unverified. Local tools include Git 2.56.1.windows.2, PowerShell 7.7.0, Python 3.14.11 and JDK 25.
+Use Git for Windows, PowerShell and Python 3.14 for the bridge and future ML environment. Python 3.15 only ran historical configuration tests. ML compatibility remains unverified. Local tools include Git 2.56.1.windows.2, PowerShell 7.7.0, Python 3.14.11 and Microsoft JDK 17.0.18.
 
 ```powershell
 Set-Location C:\SPD-AI
@@ -118,18 +124,20 @@ Set-Location C:\SPD-AI
 if ($LASTEXITCODE) { throw "Invalid JSON" }
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
 if ($LASTEXITCODE) { throw "Build validation failed" }
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p "live_*.py" -v
+if ($LASTEXITCODE) { throw "Live bridge validation failed" }
 git diff --check
 git diff --cached --check
 ```
 
-Initial run record — `git clone https://github.com/Sathvik071404/SPD-AI.git .`, `git ls-remote`, temporary bare official tag clone with `git ls-tree -r HEAD`, PowerShell file and hash checks, `rg -n` source searches and screenshot review. Ran the commands above, `git add -- <files>`, `git commit -m "<milestone>"` and `git push origin main` per change. JSON parsed, 4/4 unit tests passed. Separate in-memory mutation probes rejected 12/12 invalid inputs. One-off documentation checks found 13 matching English talent labels, 32 unique action IDs, 77 referenced Java filenames and valid relative links. Only the four unit tests are checked in. No live gameplay, leakage, integration or training tests have run.
+Keep the normal game closed during live tests. The suite compares SHA-256 and last-write times for every file under the default package and personal game profile. Phase 1 verification used git ls-remote, git ls-tree, PowerShell hashes, rg source searches and screenshot review. Phase 2 used the commands above plus git diff --check, git commit, git push origin spd-ai-windows and git ls-remote origin refs/heads/main refs/heads/spd-ai-windows. Verify both remote hashes after pushing.
 
 ## Next steps
 
-1. Add repeatable live tests for the four operations, duplicate and stale writes, profile isolation and the locked profile path.
-2. Record results and recheck original game and personal profile hashes.
-3. Add paired hidden-state tests before expanding map, item and enemy fields. Cover prompts, end states and action masks incrementally. Verify fixed progression against the JSON.
-4. Freeze acquisition order and interface versions, then implement scripted evaluation and Gymnasium before authorizing any training work.
+1. Re-run both suites and review the snapshot and mask rules. Keep the verified WAIT case as a regression test.
+2. Add paired hidden-state tests and visible terrain projection. Normalize secret tiles and distinguish current sight from remembered terrain.
+3. Implement one-step movement using public candidates. Verify masking, interruption and prompt handling before broadening action coverage.
+4. Cover equipment, visible enemies, Rogue abilities, end states and fixed progression. Freeze acquisition order and interface versions before Gymnasium or training work.
 
 ## Agent handover protocol
 
