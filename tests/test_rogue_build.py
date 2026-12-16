@@ -59,7 +59,7 @@ class RogueBuildTest(unittest.TestCase):
             "class_badge": "UNLOCK_ROGUE",
             "surprise_attacks_in_one_game": 10,
             "subclass_item": "Tengu's Mask",
-            "armor_ability_item": "King's Crown",
+            "armor_ability_item": "Dwarf King's Crown",
             "base_point_levels_inclusive": {
                 "tier_1": [2, 6], "tier_2": [7, 12],
                 "tier_3": [13, 20], "tier_4": [21, 30],
