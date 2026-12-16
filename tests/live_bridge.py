@@ -6,6 +6,7 @@ import time
 import unittest
 
 from bridge.client import BridgeError, GAME, GameClient, PROFILE
+from bridge.explore import explore
 
 
 WAIT = {"id": "WAIT", "params": {}}
@@ -122,6 +123,49 @@ class LiveBridgeTest(unittest.TestCase):
             self.assertEqual(game.revision, 1)
             self.assertEqual(game.get_observation()["observation"], obs)
             self.assertEqual(game.get_game_status()["phase"], "ready")
+
+    def test_autonomous_exploration(self):
+        with GameClient() as game:
+            history = []
+
+            def check(data):
+                obs = data["observation"]
+                self.assertEqual(data["phase"], "ready")
+                self.assertEqual(obs["player"]["class"], "Rogue")
+                visible = {tuple(t["cell"]) for t in obs["cells"] if t["visible"]}
+                self.assertTrue(all(tuple(e["cell"]) in visible for e in obs["entities"]))
+                if history:
+                    prior = history[-1]["observation"]
+                    self.assertFalse(any(e["kind"] == "enemy" for e in prior["entities"]))
+                    self.assertGreater(obs["elapsed_ticks"], prior["elapsed_ticks"])
+                    self.assertGreaterEqual(len(obs["cells"]), len(prior["cells"]))
+                    self.assertEqual(max(abs(x - y) for x, y in zip(
+                        obs["player"]["cell"], prior["player"]["cell"])), 1)
+                history.append(data)
+                return data
+
+            class CheckedGame:
+                def reset_game(self):
+                    return check(game.reset_game())
+
+                def perform_action(self, action):
+                    previous = history[-1]
+                    index = previous["candidates"].index(action)
+                    if not previous["mask"][index] or index == 0:
+                        raise AssertionError("Expected an enabled step")
+                    return check(game.perform_action(action))
+
+            reason, moves, last = explore(CheckedGame(), max_steps=40, log=lambda line: None)
+            self.assertIn(reason, {"enemy_visible", "step_limit", "no_reachable_frontier", "no_step"})
+            self.assertGreater(moves, 0)
+            self.assertEqual(game.revision, moves)
+            obs = last["observation"]
+            self.assertEqual(reason == "enemy_visible", any(e["kind"] == "enemy" for e in obs["entities"]))
+            self.assertEqual(obs, game.get_observation()["observation"])
+            self.assertEqual(game.get_game_status()["phase"], "ready")
+            self.assertEqual(game.revision, moves)
+            print(f"Exploration  {moves} steps, {len(history[0]['observation']['cells'])} to "
+                  f"{len(obs['cells'])} cells, {reason}")
 
     def test_locked_profile_and_invalid_requests(self):
         with GameClient(badges=None) as game:

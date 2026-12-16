@@ -1,6 +1,12 @@
-# Windows training architecture · design only
+# Windows exploration baseline and training design
 
-**Objective.** Learn to finish official Shattered Pixel Dungeon 4.0.3 using the [fixed Rogue → Assassin → Smoke Bomb build](../config/rogue_build.json). A game-confirmed win measures success. Track ascent separately. The first milestone is a reproducible game interface. No environment, policy, training run or checkpoint exists yet.
+**Objective.** Learn to finish official Shattered Pixel Dungeon 4.0.3 using the [fixed Rogue → Assassin → Smoke Bomb build](../config/rogue_build.json). A game-confirmed win measures success. Track ascent separately. The Windows bridge supports a scripted exploration baseline. The learning environment, neural policy and training remain planned.
+
+## Running baseline
+
+[Explorer](../bridge/explore.py) consumes the same public snapshot and action mask a learned policy will receive. The goal is an unvisited ordinary door or a traversable cell next to at least one unknown neighbor. Breadth-first search finds a shortest route in eight directions with cardinal directions first on ties. The search can backtrack through known cells, remembers objects last seen in fog and avoids occupied cells and known hazards. Only an enabled adjacent move can start a route. Python sends that single input and replans from the reply.
+
+Stop before another action on detecting a visible enemy. Other stops include terminal state, a blocked step, lack of enabled steps, no reachable frontier or an 80-step default budget. Unsupported prompts still terminate the worker with an error. Frontier exhaustion does not establish a fully explored floor. Loot, stairs and secret searches can gate further progress. Track cells learned, actual moves and the reason for stopping. Floor generation is unseeded, so a single run demonstrates behavior without estimating a win rate.
 
 ## Ownership and data flow
 
