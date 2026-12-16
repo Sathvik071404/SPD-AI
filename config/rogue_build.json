@@ -1,0 +1,44 @@
+{
+  "config_version": 1,
+  "game_version": "4.0.3",
+  "game_version_code": 932,
+  "class": "Rogue",
+  "subclass": "Assassin",
+  "armor_ability": "Smoke Bomb",
+  "talents": {
+    "tier_1": {
+      "Protective Shadows": 2,
+      "Sucker Punch": 1,
+      "Cached Rations": 2
+    },
+    "tier_2": {
+      "Mystical Meal": 1,
+      "Inscribed Stealth": 2,
+      "Wide Search": 1,
+      "Silent Steps": 2
+    },
+    "tier_3": {
+      "Enhanced Lethality": 3,
+      "Assassin's Reach": 3,
+      "Enhanced Rings": 2
+    },
+    "tier_4": {
+      "Hasty Retreat": 4,
+      "Body Replacement": 2,
+      "Heroic Energy": 4
+    }
+  },
+  "total_allocated_ranks": 29,
+  "unlock_requirements": {
+    "class_badge": "UNLOCK_ROGUE",
+    "surprise_attacks_in_one_game": 10,
+    "subclass_item": "Tengu's Mask",
+    "armor_ability_item": "King's Crown",
+    "base_point_levels_inclusive": {
+      "tier_1": [2, 6],
+      "tier_2": [7, 12],
+      "tier_3": [13, 20],
+      "tier_4": [21, 30]
+    }
+  }
+}
