@@ -25,11 +25,11 @@ These restrictions apply to every coding agent, including development, tests, ex
 
 ## Technology stack
 
-Official Java desktop game and our planned Java adapter, UTF-8 JSON lines, Python client, Gymnasium environment, NumPy encoding, PyTorch network, Stable-Baselines3 PPO with sb3-contrib MaskablePPO, TensorBoard metrics. Only Python's standard library is required for the current tests.
+Official Java desktop game and Windows adapter, UTF-8 JSON lines and Python 3.14. Planned training stack includes Gymnasium, NumPy, PyTorch, Stable-Baselines3 PPO, sb3-contrib MaskablePPO and TensorBoard. The current Python code uses the standard library.
 
 ## Current architecture
 
-Proposed Windows child JVM with a dedicated profile, game-thread input and immutable public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` and `get_game_status`. Java validates visible action candidates. Python will enforce progression and train a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No bridge, environment, network or training exists.
+Windows child JVM with a dedicated profile, game-thread input and public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` (WAIT only) and `get_game_status`. Java runs the real release game through LWJGL3 with its window hidden. Future Python work includes progression and a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No training environment or model exists.
 
 ## Fixed Rogue build
 
@@ -51,6 +51,7 @@ Proposed Windows child JVM with a dedicated profile, game-thread input and immut
 - [Agent actions](docs/AGENT_ACTION_SPEC.md) defines 32 proposed inputs, prompt handling and masking.
 - [AI architecture](docs/AI_ARCHITECTURE.md) covers encoding, environment semantics, PPO and evaluation.
 - [Build validation](tests/test_rogue_build.py) independently pins metadata, selections, ranks, budgets and unlocks.
+- [WindowsGame.java](bridge/java/WindowsGame.java) hosts the isolated release game. [Bridge.java](bridge/java/Bridge.java) owns decisions. [Protocol.java](bridge/java/Protocol.java) handles request framing and replay protection.
 - Root `README.md` and `LICENSE` came from the existing repository and remain unchanged.
 
 ## Completed work
@@ -61,11 +62,13 @@ Created the seven files listed here including this handover. Pushed build and te
 
 ## Current work
 
-Phase 2 began 2026-12-17 on `spd-ai-windows` from the verified checkpoint. Added .python-version and .gitignore, updated this handover and docs/AI_ARCHITECTURE.md. Created the local venv and verified all four configuration tests with Python 3.14.11. Live acceptance requires an isolated Rogue reset, repeatable observation, one wait and a status reply.
+Phase 2 began 2026-12-17 on `spd-ai-windows` from the verified checkpoint. Added .python-version and .gitignore, updated this handover and docs/AI_ARCHITECTURE.md. Created the local venv and verified all four configuration tests with Python 3.14.11.
+
+Added the three Java files above and corrected docs/GAME_ADAPTER_SPEC.md. Compiled with `javac --release 17 -encoding UTF-8 -cp "$win\app\*" -d build\classes (Get-ChildItem bridge\java\*.java).FullName`. A temporary Python 3.14 subprocess probe verified reset, two unchanged reads at tick 0, WAIT to tick 1 and ready status in fresh JVMs using JDK 25 and 17. The user earned UNLOCK_ROGUE in the official game. Only a temporary copy of badges.dat was used. The release class check passed. The separate starter attempt ended without the badge. No starter code is part of the agent.
 
 ## Pending work
 
-Implement launcher and profile isolation, transport, player-safe observations, actions and prompts, leakage and lifecycle tests, progression controller, Gymnasium wrapper, scripted evaluation and finally training. Keep model work deferred until the interface is verified.
+Package the Python client and live regression test, then extend observations, actions and prompts with leakage and lifecycle tests. Progression controller, Gymnasium, scripted evaluation and training remain pending.
 
 ## Decisions and rationale
 
@@ -73,7 +76,7 @@ Version pinning keeps source references reproducible. A separate launcher should
 
 ## Known issues
 
-- Launcher attachment, render-thread synchronization, pipe isolation and runtime dependencies are untested. No confirmed isolated profile or unlock. Custom seed UI also requires victory on release builds.
+- The smoke test only covers the floor 1 WAIT loop. Custom seeds require victory on release builds and are disabled in this bridge. JDK 25 printed LWJGL JNI warnings. Prefer the tested Microsoft JDK 17.
 - Source and screenshot details are static evidence. Confirm cloak billing, overlapping recharge, decoy self-targeting and timing in a Windows run. Cached Rations minimum depths compute to 2/4/6 despite the comment saying 2/4/7.
 - No tested ML dependency set, action capacity, training schedule, reward calibration or benchmark. Keep original repository and upstream licensing separate when planning distribution.
 
@@ -115,9 +118,9 @@ Initial run record — `git clone https://github.com/Sathvik071404/SPD-AI.git .`
 
 ## Next steps
 
-1. Recheck paths and source pin. Inspect DesktopLauncher, Windows app classpath, profile resolution, GameScene and Actor. Prove profile isolation before starting a run. Require a legitimate Rogue unlock.
-2. Build a Windows-only launcher and Python pipe probe. Verify framing, version checks, one request at a time, timeout and clean shutdown without altering upstream code.
-3. Exercise the four operations using a minimal visible snapshot and WAIT. Check two reads agree, duplicate writes do not double-step, and the personal profile remains untouched.
+1. Package the Python client with timeout and clean shutdown.
+2. Add repeatable live tests for the four operations, duplicate and stale writes, profile isolation and the locked profile path.
+3. Record the verified demonstration and check original game and personal profile hashes.
 4. Add paired hidden-state tests before expanding map, item and enemy fields. Cover prompts, end states and action masks incrementally. Verify fixed progression against the JSON.
 5. Freeze acquisition order and interface versions, then implement scripted evaluation and Gymnasium before authorizing any training work.
 

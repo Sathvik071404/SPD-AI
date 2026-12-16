@@ -1,0 +1,178 @@
+package spdai;
+
+import com.shatteredpixel.shatteredpixeldungeon.*;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.*;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
+import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndResurrect;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
+/** One request at a time. Only the render callbacks touch game objects. */
+public final class Bridge extends WindowsGame {
+    private record Request(JSONObject body, CompletableFuture<JSONObject> reply) {}
+    private volatile Request pending;
+    private volatile boolean closed;
+    private String episode;
+    private int revision;
+    private int origin;
+    private boolean advancing;
+    private boolean lost;
+    private float lastTick;
+    private JSONObject snapshot;
+
+    public static void main(String[] args) throws Exception {
+        var output = System.out;
+        System.setOut(System.err);
+        Bridge game = new Bridge();
+        Thread reader = new Thread(() -> {
+            try {
+                Protocol.serve(System.in, output, game::submit);
+            } finally {
+                game.closed = true;
+            }
+        }, "SPD-AI pipe");
+        reader.setDaemon(true);
+        reader.start();
+        game.launch();
+    }
+
+    private JSONObject submit(JSONObject body) {
+        Request request = new Request(body, new CompletableFuture<>());
+        pending = request;
+        return request.reply.join();
+    }
+
+    @Override boolean stopping() { return closed; }
+
+    private void reply(String error, JSONObject data) {
+        Request request = pending;
+        JSONObject response = new JSONObject().put("v", 1).put("id", request.body.get("id"))
+                .put("episode", episode == null ? JSONObject.NULL : episode)
+                .put("revision", episode == null ? JSONObject.NULL : revision)
+                .put("ok", error == null);
+        if (error == null) response.put("data", data);
+        else response.put("error", new JSONObject().put("code", error).put("consumed", advancing));
+        pending = null;
+        advancing = false;
+        request.reply.complete(response);
+    }
+
+    private void reject(String code) { reply(code, null); }
+
+    @Override void idleFrame() {
+        if (pending == null || advancing) return;
+        JSONObject body = pending.body;
+        if (!"reset_game".equals(body.getString("op"))) { reject("no_episode"); return; }
+        JSONObject args = body.getJSONObject("args");
+        if (args.has("seed_text")) { reject("seed_unavailable"); return; }
+        if (!args.keySet().equals(Set.of("config_version")) || !Integer.valueOf(1).equals(args.opt("config_version"))) {
+            reject("build_mismatch");
+            return;
+        }
+        if (!HeroClass.ROGUE.isUnlocked()) { reject("rogue_locked"); return; }
+        if (GamesInProgress.gameExists(1)) { reject("unsafe_profile"); return; }
+        episode = UUID.randomUUID().toString();
+        advancing = true;
+        startRogue();
+    }
+
+    @Override void readyFrame(Hero hero) {
+        if (pending == null) return;
+        if (hero.heroClass != HeroClass.ROGUE || hero.subClass != HeroSubClass.NONE
+                || hero.armorAbility != null || hero.talents.stream().flatMap(t -> t.values().stream())
+                .anyMatch(rank -> rank != 0)) {
+            reject("build_mismatch");
+            return;
+        }
+        // fixTime transfers whole ticks from the actor clock to Statistics.duration.
+        float tick = Statistics.duration + Actor.now();
+        if (advancing) {
+            if (snapshot == null) origin = hero.pos;
+            else revision++;
+            lastTick = tick;
+            snapshot = observe(hero, tick);
+            reply(null, revision == 0 ? snapshot : new JSONObject(snapshot.toString()).put("outcome", "applied"));
+        } else if (tick != lastTick) {
+            reject("unexpected_progress");
+        } else {
+            dispatch(hero);
+        }
+    }
+
+    @Override void blockedFrame(Hero hero) {
+        if (pending == null) return;
+        if (hero.isAlive() || WndResurrect.instance != null) {
+            reject("unsupported_prompt");
+            return;
+        }
+        if (GamesInProgress.gameExists(1)) return; // Wait for Hero.reallyDie() to finish.
+        if (!lost) {
+            lost = true;
+            revision++;
+            snapshot = status().put("observation", JSONObject.NULL)
+                    .put("candidates", new JSONArray()).put("mask", new JSONArray());
+        }
+        if (advancing) reply(null, new JSONObject(snapshot.toString()).put("outcome", "terminal"));
+        else dispatch(hero);
+    }
+
+    private JSONObject status() {
+        return new JSONObject().put("phase", lost ? "terminal" : "ready")
+                .put("result", lost ? "lost" : JSONObject.NULL);
+    }
+
+    private void dispatch(Hero hero) {
+        JSONObject body = pending.body;
+        String op = body.getString("op");
+        JSONObject args = body.getJSONObject("args");
+        if (op.equals("reset_game")) { reject("already_started"); return; }
+        if (!episode.equals(body.opt("episode"))) { reject("no_episode"); return; }
+        if (!op.equals("perform_action")) {
+            if (args.length() != 0) reject("bad_request");
+            else reply(null, op.equals("get_game_status") ? status() : snapshot);
+            return;
+        }
+        if (!Integer.valueOf(revision).equals(body.opt("revision"))) { reject("stale_revision"); return; }
+        JSONObject action = args.optJSONObject("action");
+        if (lost || args.length() != 1 || action == null || !action.similar(waitAction())) {
+            reject("invalid_action");
+            return;
+        }
+        advancing = true;
+        hero.rest(false); // Same single-turn path as the toolbar's WAIT.
+    }
+
+    private JSONObject waitAction() {
+        return new JSONObject().put("id", "WAIT").put("params", new JSONObject());
+    }
+
+    private JSONObject observe(Hero hero, float tick) {
+        int width = Dungeon.level.width();
+        JSONArray cell = new JSONArray().put(hero.pos % width - origin % width)
+                .put(hero.pos / width - origin / width);
+        Hunger hunger = hero.buff(Hunger.class);
+        String state = hunger == null || hunger.icon() == BuffIndicator.NONE ? "normal"
+                : hunger.isStarving() ? "starving" : "hungry";
+        JSONObject player = new JSONObject().put("class", "Rogue").put("subclass", JSONObject.NULL)
+                .put("armor_ability", JSONObject.NULL).put("cell", cell).put("floor", Dungeon.depth)
+                .put("hp", hero.HP).put("max_hp", hero.HT).put("level", hero.lvl)
+                .put("shield", hero.shielding()).put("hunger", state);
+        JSONObject rogue = new JSONObject().put("invisible", hero.invisible > 0);
+        if (hero.belongings.artifact() instanceof CloakOfShadows cloak && cloak.status() != null) {
+            String[] charge = cloak.status().split("/");
+            if (charge.length == 2) rogue.put("cloak_charge", Integer.parseInt(charge[0]))
+                    .put("cloak_cap", Integer.parseInt(charge[1]));
+        }
+        JSONObject observation = new JSONObject().put("player", player).put("rogue", rogue)
+                .put("elapsed_ticks", tick);
+        return status().put("observation", observation).put("candidates", new JSONArray().put(waitAction()))
+                .put("mask", new JSONArray().put(true));
+    }
+}

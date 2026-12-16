@@ -1,0 +1,145 @@
+package spdai;
+
+import com.badlogic.gdx.Files.FileType;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3FileHandle;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Preferences;
+import com.shatteredpixel.shatteredpixeldungeon.*;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.desktop.DesktopLauncher;
+import com.shatteredpixel.shatteredpixeldungeon.desktop.DesktopPlatformSupport;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Journal;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
+import com.watabou.input.KeyEvent;
+import com.watabou.noosa.Game;
+import com.watabou.noosa.Scene;
+import com.watabou.utils.FileUtils;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** Hosts the release game's LWJGL3 lifecycle inside one disposable Windows directory. */
+abstract class WindowsGame extends ShatteredPixelDungeon {
+    private Path profile;
+    private Thread actorThread;
+
+    WindowsGame() {
+        super(new DesktopPlatformSupport());
+        sceneClass = Scene.class; // Idle until Python requests a new run.
+    }
+
+    final void launch() throws IOException {
+        if (!System.getProperty("os.name").startsWith("Windows")) {
+            throw new IllegalStateException("Windows desktop required");
+        }
+        Package release = DesktopLauncher.class.getPackage();
+        Game.version = release.getSpecificationVersion();
+        Game.versionCode = Integer.parseInt(release.getImplementationVersion());
+        if (!"4.0.3".equals(Game.version) || Game.versionCode != 932) {
+            throw new IllegalStateException("Expected Windows release 4.0.3 (932)");
+        }
+        Path root = Path.of("").toRealPath();
+        if (!root.getFileName().toString().startsWith("spd-ai-")
+                || !root.equals(Path.of(System.getProperty("user.home")).toRealPath())) {
+            throw new IllegalStateException("Expected dedicated worker directory");
+        }
+        profile = Files.createDirectory(root.resolve("profile"));
+        Path badges = root.resolve(Badges.BADGES_FILE);
+        if (Files.exists(badges)) Files.copy(badges, profile.resolve(Badges.BADGES_FILE));
+
+        String base = profile.toString() + "/";
+        FileUtils.setDefaultFileProperties(FileType.Absolute, base);
+        Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
+        config.setPreferencesConfig(base, FileType.Absolute);
+        SPDSettings.set(new Lwjgl3Preferences(new Lwjgl3FileHandle(
+                base + SPDSettings.DEFAULT_PREFS_FILE, FileType.Absolute)));
+        config.setTitle("SPD-AI | Windows 4.0.3");
+        config.setWindowedMode(960, 600);
+        config.setResizable(false);
+        config.setInitialVisible(false);
+        config.setPauseWhenLostFocus(false);
+        config.setForegroundFPS(60);
+        config.setIdleFPS(60);
+        config.disableAudio(true);
+        new Lwjgl3Application(this, config);
+    }
+
+    @Override public void create() {
+        for (String file : new String[]{SPDSettings.DEFAULT_PREFS_FILE, Badges.BADGES_FILE,
+                Journal.JOURNAL_FILE, Rankings.RANKINGS_FILE, GamesInProgress.gameFile(1)}) {
+            Path actual = FileUtils.getFileHandle(file).file().toPath().toAbsolutePath().normalize();
+            if (!actual.equals(profile.resolve(file))) throw new IllegalStateException("Unsafe profile");
+        }
+        SPDSettings.intro(false);
+        SPDSettings.music(false);
+        SPDSettings.soundFx(false);
+        super.create();
+        Badges.loadGlobal();
+        Journal.loadGlobal();
+    }
+
+    /** Mirror HeroSelectScene's start button after checking the release class gate. */
+    final void startRogue() {
+        if (!HeroClass.ROGUE.isUnlocked() || GamesInProgress.gameExists(1)) {
+            throw new IllegalStateException("Unavailable class or occupied slot");
+        }
+        GamesInProgress.selectedClass = HeroClass.ROGUE;
+        GamesInProgress.curSlot = 1;
+        Dungeon.daily = Dungeon.dailyReplay = false;
+        Dungeon.initSeed();
+        ActionIndicator.clearAction();
+        InterlevelScene.mode = InterlevelScene.Mode.DESCEND;
+        Game.switchScene(InterlevelScene.class);
+    }
+
+    @Override public final void render() {
+        super.render();
+        if (stopping()) {
+            finish();
+            return;
+        }
+        if (Game.switchingScene()) return;
+        if (scene instanceof InterlevelScene) {
+            // The story's Continue listener accepts a key release only when enabled.
+            KeyEvent.addKeyEvent(new KeyEvent(Input.Keys.ENTER, false));
+            KeyEvent.processKeyEvents();
+            return;
+        }
+        if (!(scene instanceof GameScene)) {
+            idleFrame();
+            return;
+        }
+        // Actor.process parks on its thread monitor while the hero owns the turn.
+        // Actor.processing() remains true at that boundary.
+        if (actorThread == null) {
+            Thread[] threads = new Thread[Thread.activeCount() + 8];
+            Thread.enumerate(threads);
+            for (Thread thread : threads) {
+                if (thread != null && "SHPD Actor Thread".equals(thread.getName())) actorThread = thread;
+            }
+        }
+        if (actorThread == null) return;
+        synchronized (actorThread) {
+            if (actorThread.getState() != Thread.State.WAITING) return;
+            Hero hero = Dungeon.hero;
+            if (!hero.isAlive() || GameScene.interfaceBlockingHero()) {
+                blockedFrame(hero);
+            } else if (Actor.processing() && hero.ready && hero.curAction == null
+                    && !hero.resting && hero.paralysed == 0 && !hero.sprite.isMoving) {
+                readyFrame(hero);
+            }
+        }
+    }
+
+    abstract boolean stopping();
+    abstract void idleFrame();
+    abstract void readyFrame(Hero hero);
+    abstract void blockedFrame(Hero hero);
+}

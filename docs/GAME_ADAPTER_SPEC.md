@@ -1,6 +1,6 @@
 # Windows game adapter · proposed protocol v1
 
-**Status** — Design only. There is no Java adapter, launch script or Python client yet. All game references use the [4.0.3 source pin and package root](ROGUE_MECHANICS_SPEC.md). The desktop package lives under `desktop/src/main/java/com/shatteredpixel/shatteredpixeldungeon/desktop`. Java owns the game rules. Python can ask for a player decision and submit one player input at a time.
+**Phase 2 scope** — The [Java bridge](../bridge/java/Bridge.java) supports one real, unseeded Rogue reset per JVM, a minimal observed player state, WAIT and status. Remaining fields, actions and error cases below describe the intended full protocol. All game references use the [4.0.3 source pin and package root](ROGUE_MECHANICS_SPEC.md). The desktop package lives under `desktop/src/main/java/com/shatteredpixel/shatteredpixeldungeon/desktop`. Java owns the game rules. Python can ask for a player decision and submit one player input at a time.
 
 ## Source map and lifecycle
 
@@ -26,7 +26,7 @@ Launch one isolated child JVM per environment. Before startup, prove that prefer
 
 Use a dedicated local pipe pair via child stdin/stdout with Python binary streams and explicit UTF-8 encoding. Reserve stdout for single JSON objects ending in LF. Route game diagnostics to stderr and drain separately. Confirm the packaged runtime, console output separation and game lifecycle on Windows before adopting this transport. One outstanding request, 1 MiB maximum per line, configurable response deadline (initial probe 30 seconds). Reject malformed UTF-8, duplicate keys, non-finite numbers, unknown parameters and versions. Keep raw debugging data outside agent inputs.
 
-The pipe reader validates framing and enqueues work. Only the game thread at a verified stable boundary can copy a snapshot or submit input. Never mutate actors from a reader thread or block a rendering callback waiting for Python. Require the correct scene, an idle actor processor, ready non-paralyzed hero, no pending transition or animation and no blocking window for ordinary play. A supported modal or cell selector has its own boundary and takes priority. Check the actual prompt before relying on `hero.ready`. Unsupported windows halt with `unsupported_prompt`. No default clicks.
+The pipe reader validates framing and enqueues work. Only the game thread at a verified stable boundary can copy a snapshot or submit input. Never mutate actors from a reader thread or block a rendering callback waiting for Python. Require the correct scene, a parked actor thread, ready non-paralyzed hero, no pending transition or movement and no blocking window for ordinary play. In 4.0.3, Actor.process waits on its thread monitor while the hero still owns the turn, so `Actor.processing()` remains true. The launcher checks the thread state under that monitor. A supported modal or cell selector has its own boundary and takes priority. Check the actual prompt before relying on `hero.ready`. Unsupported windows halt with `unsupported_prompt`. No default clicks.
 
 ## Request and response contract
 
