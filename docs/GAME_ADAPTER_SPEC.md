@@ -2,6 +2,27 @@
 
 **Phase 2 scope** — The [Java bridge](../bridge/java/Bridge.java) supports one real, unseeded Rogue reset per JVM, a minimal observed player state, WAIT and status. Remaining fields, actions and error cases below describe the intended full protocol. All game references use the [4.0.3 source pin and package root](ROGUE_MECHANICS_SPEC.md). The desktop package lives under `desktop/src/main/java/com/shatteredpixel/shatteredpixeldungeon/desktop`. Java owns the game rules. Python can ask for a player decision and submit one player input at a time.
 
+## Run the Windows demonstration
+
+From the project root use `py -3.14 -m venv .venv` once, then `.\.venv\Scripts\python.exe -B -m bridge.demo --show`. Omit `--show` to render in a hidden window. The same graphical game loop runs either way. The spectator window suppresses ordinary keyboard and mouse gameplay. Set `--game` to the Windows release directory if it is outside Downloads. The [Python client](../bridge/client.py) prefers Microsoft JDK 17, or set `SPD_AI_JDK` to a JDK directory containing bin\\javac.exe and bin\\java.exe.
+
+The client checks the normalized fixed build against its Phase 1 SHA-256. It compiles the three adapter classes into a new Windows temporary directory, copies only `%APPDATA%\.shatteredpixel\Shattered Pixel Dungeon\badges.dat` if present, and launches with private working directory and user.home. The adapter verifies the desktop manifest, uses absolute preferences and FileUtils paths, and checks the game's own Rogue unlock. No original game slot is opened. The client closes stdin on exit, waits for the worker, stops only that child on timeout and removes the temporary directory. Use a new context for each reset.
+
+```python
+from bridge.client import GameClient
+
+with GameClient() as game:
+    initial = game.reset_game()
+    assert initial == game.get_observation() == game.get_observation()
+    after = game.perform_action({"id": "WAIT", "params": {}})
+    assert after["observation"]["elapsed_ticks"] == initial["observation"]["elapsed_ticks"] + 1
+    print(game.get_game_status())
+```
+
+The client returns the data object and tracks episode and revision separately. A fresh request reads the last committed public snapshot after checking the game clock. The clock is `Statistics.duration + Actor.now()` because Actor.fixTime moves whole ticks between the two. This diagnostic is separate from the protocol revision. The origin is the starting cell. The current snapshot has player class, subclass, armor ability, relative cell, floor, HP, max HP, shield, hunger, level, invisibility and displayed cloak charge and capacity. No map, hidden state, enemy identifiers, seeds or raw game logs enter the protocol.
+
+Phase 2 accepts version 1 objects with ASCII identifiers, integer versions and nested action objects. One request at a time. Only an identical replay of the most recent valid request can use the cached reply. Older IDs are rejected. Unseeded play only. A lost connection or timeout invalidates the worker. A supported endgame flow, general prompts, full observation fields and the rest of the action table are future work.
+
 ## Source map and lifecycle
 
 | Responsibility | Verified entry points and implications |

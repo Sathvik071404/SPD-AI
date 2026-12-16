@@ -52,13 +52,14 @@ Windows child JVM with a dedicated profile, game-thread input and public snapsho
 - [AI architecture](docs/AI_ARCHITECTURE.md) covers encoding, environment semantics, PPO and evaluation.
 - [Build validation](tests/test_rogue_build.py) independently pins metadata, selections, ranks, budgets and unlocks.
 - [WindowsGame.java](bridge/java/WindowsGame.java) hosts the isolated release game. [Bridge.java](bridge/java/Bridge.java) owns decisions. [Protocol.java](bridge/java/Protocol.java) handles request framing and replay protection.
+- [client.py](bridge/client.py) builds and launches a private JVM. [demo.py](bridge/demo.py) runs the one-turn acceptance sequence.
 - Root `README.md` and `LICENSE` came from the existing repository and remain unchanged.
 
 ## Completed work
 
 Initial specification milestone, 2026-12-16. Cloned the existing main branch into `C:\SPD-AI`. Verified [official v4.0.3](https://github.com/00-Evan/shattered-pixel-dungeon/releases/tag/v4.0.3) at `0fbf411d7e785c4cd99e2459d5361e2c534d65f6`. Compared 1,444 local files with Git blob hashes for Java and properties under core/src and desktop/src plus root build.gradle. Zero differences. Inspected Windows package metadata and all 24 JPGs. No upstream edits or gameplay session.
 
-Created the seven files listed here including this handover. Pushed build and tests (`dd4fdb8`), mechanics and corrected crown label (`7ae9ac5`), bridge and action contracts with mechanics clarifications (`f3363d9`), and AI design (`c3b28f5`). This handover is the final specification commit. Use `git log -5 --oneline` to resolve it.
+Created the original seven files including this handover. Phase 1 commits covered build and tests (`dd4fdb8`), mechanics (`7ae9ac5`), contracts (`f3363d9`), AI design (`c3b28f5`) and handover (`ea0b587`).
 
 ## Current work
 
@@ -66,9 +67,11 @@ Phase 2 began 2026-12-17 on `spd-ai-windows` from the verified checkpoint. Added
 
 Added the three Java files above and corrected docs/GAME_ADAPTER_SPEC.md. Compiled with `javac --release 17 -encoding UTF-8 -cp "$win\app\*" -d build\classes (Get-ChildItem bridge\java\*.java).FullName`. A temporary Python 3.14 subprocess probe verified reset, two unchanged reads at tick 0, WAIT to tick 1 and ready status in fresh JVMs using JDK 25 and 17. The user earned UNLOCK_ROGUE in the official game. Only a temporary copy of badges.dat was used. The release class check passed. The separate starter attempt ended without the badge. No starter code is part of the agent.
 
+Added bridge/client.py and bridge/demo.py, tightened Protocol.java framing, added spectator display in WindowsGame.java and updated docs/GAME_ADAPTER_SPEC.md and docs/AGENT_ACTION_SPEC.md. Both demo commands below passed on Python 3.14.11 with Microsoft JDK 17. SHA-256 comparisons before and after matched all 227 Windows game files and 5 personal profile files.
+
 ## Pending work
 
-Package the Python client and live regression test, then extend observations, actions and prompts with leakage and lifecycle tests. Progression controller, Gymnasium, scripted evaluation and training remain pending.
+Add the live regression tests, then extend observations, actions and prompts with leakage and lifecycle tests. Progression controller, Gymnasium, scripted evaluation and training remain pending.
 
 ## Decisions and rationale
 
@@ -100,7 +103,12 @@ Get-Item "$win\Shattered Pixel Dungeon.exe", "$win\app\core-4.0.3.jar", "$win\ap
 Get-ChildItem $pics -File
 ```
 
-These Downloads paths are local reference inputs. Tests do not require them. Use the official tag to recover missing source.
+The source tree and screenshots are reference inputs. The demo needs the Windows package, a working desktop graphics context, an earned Rogue badge and JDK 17. Use `$env:SPD_AI_JDK` for an explicit JDK root. By default the client prefers Microsoft JDK 17 and falls back to javac on PATH. Each launch compiles in a fresh temporary directory. Use either command from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m bridge.demo
+.\.venv\Scripts\python.exe -B -m bridge.demo --show
+```
 
 ## Testing instructions
 
@@ -118,11 +126,10 @@ Initial run record — `git clone https://github.com/Sathvik071404/SPD-AI.git .`
 
 ## Next steps
 
-1. Package the Python client with timeout and clean shutdown.
-2. Add repeatable live tests for the four operations, duplicate and stale writes, profile isolation and the locked profile path.
-3. Record the verified demonstration and check original game and personal profile hashes.
-4. Add paired hidden-state tests before expanding map, item and enemy fields. Cover prompts, end states and action masks incrementally. Verify fixed progression against the JSON.
-5. Freeze acquisition order and interface versions, then implement scripted evaluation and Gymnasium before authorizing any training work.
+1. Add repeatable live tests for the four operations, duplicate and stale writes, profile isolation and the locked profile path.
+2. Record results and recheck original game and personal profile hashes.
+3. Add paired hidden-state tests before expanding map, item and enemy fields. Cover prompts, end states and action masks incrementally. Verify fixed progression against the JSON.
+4. Freeze acquisition order and interface versions, then implement scripted evaluation and Gymnasium before authorizing any training work.
 
 ## Agent handover protocol
 

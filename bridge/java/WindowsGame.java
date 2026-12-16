@@ -1,6 +1,7 @@
 package spdai;
 
 import com.badlogic.gdx.Files.FileType;
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
@@ -63,7 +64,7 @@ abstract class WindowsGame extends ShatteredPixelDungeon {
         config.setTitle("SPD-AI | Windows 4.0.3");
         config.setWindowedMode(960, 600);
         config.setResizable(false);
-        config.setInitialVisible(false);
+        config.setInitialVisible(Boolean.getBoolean("spdai.show"));
         config.setPauseWhenLostFocus(false);
         config.setForegroundFPS(60);
         config.setIdleFPS(60);
@@ -81,6 +82,7 @@ abstract class WindowsGame extends ShatteredPixelDungeon {
         SPDSettings.music(false);
         SPDSettings.soundFx(false);
         super.create();
+        Gdx.input.setInputProcessor(null); // Spectator window, no mouse or keyboard actions.
         Badges.loadGlobal();
         Journal.loadGlobal();
     }

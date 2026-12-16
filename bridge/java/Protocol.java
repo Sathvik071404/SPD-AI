@@ -44,8 +44,11 @@ final class Protocol {
         String syntax = text.replaceAll("\"[A-Za-z0-9_ -]*+\"", "0");
         int depth = 0;
         for (char c : syntax.toCharArray()) {
-            if (c == '{' && ++depth > 4 || c == '}' && --depth < 0
-                    || "{}:,0123456789 \t\r".indexOf(c) == -1) throw new JSONException("invalid token");
+            if (c == '{') depth++;
+            if (c == '}') depth--;
+            if (depth > 4 || depth < 0 || "{}:,0123456789 \t\r".indexOf(c) == -1) {
+                throw new JSONException("invalid token");
+            }
         }
         JSONTokener tokens = new JSONTokener(text);
         JSONObject request = new JSONObject(tokens);
@@ -62,7 +65,7 @@ final class Protocol {
         try {
             for (int b; (b = stream.read()) != -1;) {
                 if (b != '\n') {
-                    if (line.size() > MAX_LINE) return;
+                    if (line.size() >= MAX_LINE) return;
                     line.write(b);
                     continue;
                 }
