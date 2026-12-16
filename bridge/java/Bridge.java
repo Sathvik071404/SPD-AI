@@ -22,6 +22,7 @@ public final class Bridge extends WindowsGame {
     private String episode;
     private int revision;
     private int origin;
+    private final FloorView floor = new FloorView();
     private boolean advancing;
     private boolean lost;
     private float lastTick;
@@ -155,8 +156,7 @@ public final class Bridge extends WindowsGame {
 
     private JSONObject observe(Hero hero, float tick) {
         int width = Dungeon.level.width();
-        JSONArray cell = new JSONArray().put(hero.pos % width - origin % width)
-                .put(hero.pos / width - origin / width);
+        JSONArray cell = FloorView.cell(hero.pos, origin, width);
         Hunger hunger = hero.buff(Hunger.class);
         String state = hunger == null || hunger.icon() == BuffIndicator.NONE ? "normal"
                 : hunger.isStarving() ? "starving" : "hungry";
@@ -172,6 +172,7 @@ public final class Bridge extends WindowsGame {
         }
         JSONObject observation = new JSONObject().put("player", player).put("rogue", rogue)
                 .put("elapsed_ticks", tick);
+        floor.append(observation, Dungeon.level, origin, hero.mindVisionEnemies);
         return status().put("observation", observation).put("candidates", new JSONArray().put(waitAction()))
                 .put("mask", new JSONArray().put(true));
     }

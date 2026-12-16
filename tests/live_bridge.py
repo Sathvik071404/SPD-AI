@@ -34,7 +34,13 @@ class LiveBridgeTest(unittest.TestCase):
             self.assertEqual(initial["candidates"], [WAIT])
             self.assertEqual(initial["mask"], [True])
             obs = initial["observation"]
-            self.assertEqual(set(obs), {"elapsed_ticks", "player", "rogue"})
+            self.assertEqual(set(obs), {"elapsed_ticks", "player", "rogue", "cells", "entities"})
+            cells = {tuple(t["cell"]): t for t in obs["cells"]}
+            self.assertEqual(len(cells), len(obs["cells"]))
+            self.assertEqual(cells[0, 0]["terrain"], "stairs_up")
+            self.assertTrue(all(t["visible"] for t in cells.values()))
+            self.assertTrue(any(t["walkable"] for t in cells.values()))
+            self.assertTrue(all(tuple(e["cell"]) in cells for e in obs["entities"]))
             self.assertEqual(obs["elapsed_ticks"], 0)
             self.assertEqual(obs["player"], {
                 "class": "Rogue", "subclass": None, "armor_ability": None,

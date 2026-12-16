@@ -7,6 +7,12 @@ import time
 from .client import GAME, BridgeError, GameClient
 
 
+def summary(data):
+    obs = data["observation"]
+    return json.dumps({k: obs[k] for k in ("player", "rogue", "elapsed_ticks")}
+                      | {"known_cells": len(obs["cells"]), "entities": obs["entities"]})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game", default=GAME, help="Windows 4.0.3 package directory")
@@ -14,7 +20,7 @@ def main():
     args = parser.parse_args()
     with GameClient(game=args.game, show=args.show) as client:
         initial = client.reset_game()
-        print("reset_game", json.dumps(initial, sort_keys=True), flush=True)
+        print("reset_game", summary(initial), flush=True)
         first = client.get_observation()
         if args.show:
             time.sleep(3)
@@ -29,7 +35,7 @@ def main():
         updated = client.perform_action(action)
         after = client.get_observation()
         status = client.get_game_status()
-        print("perform_action WAIT", json.dumps(updated, sort_keys=True), flush=True)
+        print("perform_action WAIT", summary(updated), flush=True)
         print("get_game_status", json.dumps(status), flush=True)
         if (updated["outcome"] != "applied" or updated["observation"] != after["observation"]
                 or after["observation"]["elapsed_ticks"] != before + 1

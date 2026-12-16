@@ -2,7 +2,7 @@
 
 ## Project overview
 
-Build an independent hybrid reinforcement learning player capable of completing official Shattered Pixel Dungeon with a fixed Rogue build. This repository contains the initial specifications and build validator. Read the detailed documents before implementing a subsystem.
+Build an independent hybrid reinforcement learning player capable of completing official Shattered Pixel Dungeon with a fixed Rogue build. This repository includes a working Windows game bridge and its specifications. Read the detailed documents before implementing a subsystem.
 
 ## Supported Platform
 
@@ -16,6 +16,7 @@ These restrictions apply to every coding agent, including development, tests, ex
 
 ## Non-negotiable constraints
 
+- Every phase must demonstrate working behavior inside the actual Windows game. Test on a real Rogue run and record the result before claiming completion.
 - No Shatterfish code, architecture, bots, dependencies or training infrastructure. Use only the official game as the game foundation. Design all AI-side components independently.
 - Rogue only, Assassin only, Smoke Bomb only. Enforce the exact JSON targets. Never silently alter the build, randomize selections, exceed ranks, allocate alternatives or inject progression.
 - Never expose unseen enemies, secret terrain, hidden traps, unrevealed items, private stats or unexplored information through observations, masks, rewards, errors, logs or terminal data.
@@ -52,6 +53,7 @@ Windows child JVM with a dedicated profile, game-thread input and public snapsho
 - [AI architecture](docs/AI_ARCHITECTURE.md) covers encoding, environment semantics, PPO and evaluation.
 - [Build validation](tests/test_rogue_build.py) independently pins metadata, selections, ranks, budgets and unlocks.
 - [WindowsGame.java](bridge/java/WindowsGame.java) hosts the isolated release game. [Bridge.java](bridge/java/Bridge.java) owns decisions. [Protocol.java](bridge/java/Protocol.java) handles request framing and replay protection.
+- [FloorView.java](bridge/java/FloorView.java) projects current sight and terrain memory. [Projection tests](tests/live_projection.py) run [paired states](tests/java/FloorViewTest.java) against official classes.
 - [client.py](bridge/client.py) builds and launches a private JVM. [demo.py](bridge/demo.py) runs the one-turn acceptance sequence.
 - [README.md](README.md) gives the Windows quick start. [Bridge guard tests](tests/test_bridge_config.py) and [live integration tests](tests/live_bridge.py) protect this milestone. LICENSE remains unchanged.
 
@@ -71,9 +73,13 @@ Added bridge/client.py and bridge/demo.py, tightened Protocol.java framing, adde
 
 Added tests/test_bridge_config.py and tests/live_bridge.py. Updated README.md, docs/GAME_ADAPTER_SPEC.md and AGENTS.md. The six unit tests and three live tests passed, including a second WAIT after stale, replayed and invalid attempts, locked-profile refusal, malformed messages, timeout teardown and profile integrity.
 
+### Phase 3A · Dungeon observation
+
+Added FloorView.java, tests/live_projection.py and tests/java/FloorViewTest.java. Updated Bridge.java, bridge/demo.py, tests/live_bridge.py, docs/GAME_ADAPTER_SPEC.md and this handover. The demo below returned 80 known cells in one unseeded real run. Two reads were identical and WAIT advanced tick 0 to 1. All four live tests passed including paired hidden-state and fog memory checks. The fixture sets up temporary preferences and the release version before creating official level objects.
+
 ## Current work
 
-Phase 2 acceptance passed. The demo runs reset → two identical reads at tick 0 → one WAIT → updated observation at tick 1 → ready status. The next milestone is expanding the player-visible snapshot safely.
+Phase 3A projects public floor information. Next implement adjacent movement and masks, then demonstrate autonomous exploration.
 
 ## Pending work
 
@@ -135,8 +141,8 @@ Keep the normal game closed during live tests. The suite compares SHA-256 and la
 ## Next steps
 
 1. Re-run both suites and review the snapshot and mask rules. Keep the verified WAIT case as a regression test.
-2. Add paired hidden-state tests and visible terrain projection. Normalize secret tiles and distinguish current sight from remembered terrain.
-3. Implement one-step movement using public candidates. Verify masking, interruption and prompt handling before broadening action coverage.
+2. Extend paired hidden-state tests to cover public masks and verify movement in the actual game.
+3. Explore using public information only. Stop at the first visible enemy or a bounded stopping condition.
 4. Cover equipment, visible enemies, Rogue abilities, end states and fixed progression. Freeze acquisition order and interface versions before Gymnasium or training work.
 
 ## Agent handover protocol

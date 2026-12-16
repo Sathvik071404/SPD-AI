@@ -1,6 +1,6 @@
 # Windows game adapter · proposed protocol v1
 
-**Phase 2 scope** — The [Java bridge](../bridge/java/Bridge.java) supports one real, unseeded Rogue reset per JVM, a minimal observed player state, WAIT and status. Remaining fields, actions and error cases below describe the intended full protocol. All game references use the [4.0.3 source pin and package root](ROGUE_MECHANICS_SPEC.md). The desktop package lives under `desktop/src/main/java/com/shatteredpixel/shatteredpixeldungeon/desktop`. Java owns the game rules. Python can ask for a player decision and submit one player input at a time.
+**Phase 3A scope** — The [Java bridge](../bridge/java/Bridge.java) supports one real, unseeded Rogue reset per JVM, player and public floor observations, WAIT and status. Remaining fields, actions and error cases below describe the intended full protocol. All game references use the [4.0.3 source pin and package root](ROGUE_MECHANICS_SPEC.md). The desktop package lives under `desktop/src/main/java/com/shatteredpixel/shatteredpixeldungeon/desktop`. Java owns the game rules. Python can ask for a player decision and submit one player input at a time.
 
 ## Run the Windows demonstration
 
@@ -19,7 +19,15 @@ with GameClient() as game:
     print(game.get_game_status())
 ```
 
-The client returns the data object and tracks episode and revision separately. A fresh request reads the last committed public snapshot after checking the game clock. The clock is `Statistics.duration + Actor.now()` because Actor.fixTime moves whole ticks between the two. This diagnostic is separate from the protocol revision. The origin is the starting cell. The current snapshot has player class, subclass, armor ability, relative cell, floor, HP, max HP, shield, hunger, level, invisibility and displayed cloak charge and capacity. No map, hidden state, enemy identifiers, seeds or raw game logs enter the protocol.
+The client returns the data object and tracks episode and revision separately. A fresh request reads the last committed public snapshot after checking the game clock. The clock is `Statistics.duration + Actor.now()` because Actor.fixTime moves whole ticks between the two. This diagnostic is separate from the protocol revision. The origin is the starting cell. The current snapshot has player class, subclass, armor ability, relative cell, floor, HP, max HP, shield, hunger, level, invisibility and displayed cloak charge and capacity. No hidden state, internal enemy identifiers, seeds or raw game logs enter the protocol.
+
+### Public floor snapshot
+
+[FloorView](../bridge/java/FloorView.java) covers floor 1. Positions are signed [x,y] from spawn, positive right and down. Subtract player.cell for offsets from the Rogue. Missing cells are unknown. No map dimensions or out-of-sight updates are sent.
+
+- `cells` is row ordered. Each record has `cell`, `visible`, `terrain` and `walkable` (terrain suitable for ordinary steps, including doors, excluding stairs and known hazards). Only Level.heroFOV and Level.discoverable together admit new terrain. Dungeon.observe also marks adjacent cells visited, so visited alone cannot authorize disclosure. Mapping and special senses are outside this version.
+- Terrain uses public categories from levels/Terrain.java and Level.tileName. Secret doors look like walls and concealed traps like floor. A visible tile can include a revealed Trap.name, Plant.name or Heap.title under `trap`, `plant`, `item` or `container`. Require a seen, nonhidden heap. Remember only terrain when sight ends. Refresh on return.
+- `entities` includes cell, public label (Mob.name) and kind (enemy or other) for living visible occupants. Require current vision and a visible sprite. Exclude invisible and mind-vision-only mobs. Disguised chests get a container label, with no enemy flag or contents. No persistent actor IDs or AI targeting state.
 
 Phase 2 accepts version 1 objects with ASCII identifiers, integer versions and nested action objects. One request at a time. Only an identical replay of the most recent valid request can use the cached reply. Older IDs are rejected. Unseeded play only. A lost connection or timeout invalidates the worker. A supported endgame flow, general prompts, full observation fields and the rest of the action table are future work.
 
