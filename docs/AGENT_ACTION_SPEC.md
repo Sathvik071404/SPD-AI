@@ -1,6 +1,6 @@
 # Agent actions and masking · proposed v1
 
-Applies only to the [Windows bridge](GAME_ADAPTER_SPEC.md) and [fixed build](../config/rogue_build.json). Phase 2 implements WAIT with an empty params object and one true mask entry at a ready decision. The live Windows demo measured one elapsed game tick. Other rows are future requirements and are rejected by the current adapter. References use the [mechanics source root](ROGUE_MECHANICS_SPEC.md). H means `actors/hero/Hero.java`.
+Applies only to the [Windows bridge](GAME_ADAPTER_SPEC.md) and [fixed build](../config/rogue_build.json). Phase 3B implements WAIT, MOVE and OPEN_DOOR. Other rows are future requirements and are rejected by the current adapter. References use the [mechanics source root](ROGUE_MECHANICS_SPEC.md). H means `actors/hero/Hero.java`.
 
 ## One input per decision
 
@@ -11,6 +11,12 @@ Applies only to the [Windows bridge](GAME_ADAPTER_SPEC.md) and [fixed build](../
 ```
 
 Global failures apply to every row. Reject unknown or masked tuples, bad types, wrong prompt and publicly invalid conditions with `invalid_action`, and expired revisions with `stale_revision`. No dispatch, cost or hidden reason. If a valid input is dispatched, report actual public outcome, including `blocked` or `prompt`, and a new revision. No synthetic wait, refund or repeated action. A displayed game warning is allowed. Internal validation failures must not reveal hidden details. A failure to reach another stable boundary truncates the worker.
+
+## Implemented Windows mask
+
+[StepActions](../bridge/java/StepActions.java) uses only the public observation. The fixed nine slots are WAIT, NW, N, NE, W, E, SW, S, SE. Directions carry the adjacent destination in spawn-relative coordinates. A visible ordinary closed door gets OPEN_DOOR. Every other direction gets MOVE. Missing and remembered-only neighbors always have a false mask. Root, visible occupants, items, containers, plants and nonwalkable terrain (including stairs, known active traps and locks) also disable movement.
+
+[Bridge](../bridge/java/Bridge.java) validates the complete enabled tuple. As in scenes/CellSelector.moveFromActions, it calls Hero.handle and then Hero.next for a move. It interrupts a different routed action before submission. A dispatched step ends with applied at the requested cell, blocked otherwise, or terminal on death. Use elapsed_ticks for actual cost. Unexpected prompts stop the worker. Automatic search, door changes, terrain effects and enemies remain under game control.
 
 ## Ready phase
 

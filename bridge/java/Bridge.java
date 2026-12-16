@@ -23,6 +23,7 @@ public final class Bridge extends WindowsGame {
     private int revision;
     private int origin;
     private final FloorView floor = new FloorView();
+    private int destination = -1;
     private boolean advancing;
     private boolean lost;
     private float lastTick;
@@ -99,7 +100,9 @@ public final class Bridge extends WindowsGame {
             else revision++;
             lastTick = tick;
             snapshot = observe(hero, tick);
-            reply(null, revision == 0 ? snapshot : new JSONObject(snapshot.toString()).put("outcome", "applied"));
+            String outcome = destination < 0 || hero.pos == destination ? "applied" : "blocked";
+            destination = -1;
+            reply(null, revision == 0 ? snapshot : new JSONObject(snapshot.toString()).put("outcome", outcome));
         } else if (tick != lastTick) {
             reject("unexpected_progress");
         } else {
@@ -142,16 +145,23 @@ public final class Bridge extends WindowsGame {
         }
         if (!Integer.valueOf(revision).equals(body.opt("revision"))) { reject("stale_revision"); return; }
         JSONObject action = args.optJSONObject("action");
-        if (lost || args.length() != 1 || action == null || !action.similar(waitAction())) {
+        if (lost || args.length() != 1 || action == null || !StepActions.enabled(snapshot, action)) {
             reject("invalid_action");
             return;
         }
         advancing = true;
-        hero.rest(false); // Same single-turn path as the toolbar's WAIT.
-    }
-
-    private JSONObject waitAction() {
-        return new JSONObject().put("id", "WAIT").put("params", new JSONObject());
+        if (action.getString("id").equals("WAIT")) {
+            hero.rest(false);
+            return;
+        }
+        JSONArray xy = action.getJSONObject("params").getJSONArray("cell");
+        destination = origin + xy.getInt(0) + xy.getInt(1) * Dungeon.level.width();
+        // Match directional input. Never submit a pickup, attack or transition as a step.
+        if (hero.handle(destination) && hero.curAction instanceof HeroAction.Move) {
+            hero.next();
+        } else {
+            hero.interrupt();
+        }
     }
 
     private JSONObject observe(Hero hero, float tick) {
@@ -163,7 +173,7 @@ public final class Bridge extends WindowsGame {
         JSONObject player = new JSONObject().put("class", "Rogue").put("subclass", JSONObject.NULL)
                 .put("armor_ability", JSONObject.NULL).put("cell", cell).put("floor", Dungeon.depth)
                 .put("hp", hero.HP).put("max_hp", hero.HT).put("level", hero.lvl)
-                .put("shield", hero.shielding()).put("hunger", state);
+                .put("shield", hero.shielding()).put("hunger", state).put("rooted", hero.rooted);
         JSONObject rogue = new JSONObject().put("invisible", hero.invisible > 0);
         if (hero.belongings.artifact() instanceof CloakOfShadows cloak && cloak.status() != null) {
             String[] charge = cloak.status().split("/");
@@ -173,7 +183,6 @@ public final class Bridge extends WindowsGame {
         JSONObject observation = new JSONObject().put("player", player).put("rogue", rogue)
                 .put("elapsed_ticks", tick);
         floor.append(observation, Dungeon.level, origin, hero.mindVisionEnemies);
-        return status().put("observation", observation).put("candidates", new JSONArray().put(waitAction()))
-                .put("mask", new JSONArray().put(true));
+        return StepActions.append(status().put("observation", observation));
     }
 }

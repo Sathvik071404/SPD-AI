@@ -17,6 +17,9 @@ public final class FloorViewTest {
     private static JSONObject read(FloorView view, SewerLevel level) {
         JSONObject result = new JSONObject();
         view.append(result, level, 24, List.of());
+        result.put("player", new JSONObject().put("cell", FloorView.cell(24, 24, 7)).put("rooted", false));
+        JSONObject decision = StepActions.append(new JSONObject().put("observation", result));
+        result.put("mask", decision.getJSONArray("mask")).put("candidates", decision.getJSONArray("candidates"));
         return result;
     }
 
@@ -40,6 +43,20 @@ public final class FloorViewTest {
         FloorView view = new FloorView();
         JSONObject before = read(view, level);
         assert before.getJSONArray("cells").length() == 4;
+        assert before.getJSONArray("mask").toString().equals("[true,false,false,false,false,true,false,false,false]");
+        level.map[25] = DOOR;
+        JSONObject door = read(view, level);
+        assert door.getJSONArray("candidates").getJSONObject(5).getString("id").equals("OPEN_DOOR");
+        assert door.getJSONArray("mask").getBoolean(5);
+        level.map[25] = EMPTY;
+        JSONObject player = before.getJSONObject("player");
+        player.put("rooted", true);
+        JSONObject rooted = StepActions.append(new JSONObject().put("observation", before));
+        assert !rooted.getJSONArray("mask").getBoolean(5);
+        player.put("rooted", false);
+        before.getJSONArray("entities").put(new JSONObject().put("cell", FloorView.cell(25, 24, 7)));
+        assert !StepActions.append(new JSONObject().put("observation", before)).getJSONArray("mask").getBoolean(5);
+        before.getJSONArray("entities").remove(0);
         level.map[23] = SECRET_DOOR;
         level.map[25] = SECRET_TRAP;
         var trap = new WornDartTrap();
@@ -58,6 +75,7 @@ public final class FloorViewTest {
         level.map[25] = TRAP;
         assert before.similar(read(view, level));
         trap.visible = true;
+        assert !read(view, level).getJSONArray("mask").getBoolean(5);
         heap.hidden = false;
         JSONObject tile = read(view, level).getJSONArray("cells").getJSONObject(2);
         assert tile.has("trap") && tile.has("item");

@@ -30,7 +30,7 @@ Official Java desktop game and Windows adapter, UTF-8 JSON lines and Python 3.14
 
 ## Current architecture
 
-Windows child JVM with a dedicated profile, game-thread input and public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` (WAIT only) and `get_game_status`. Java runs the real release game through LWJGL3 with its window hidden by default. Future Python work includes progression and a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No training environment or model exists.
+Windows child JVM with a dedicated profile, game-thread input and public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` (WAIT, MOVE, OPEN_DOOR) and `get_game_status`. Java runs the real release game through LWJGL3 with its window hidden by default. Future Python work includes progression and a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No training environment or model exists.
 
 ## Fixed Rogue build
 
@@ -77,9 +77,13 @@ Added tests/test_bridge_config.py and tests/live_bridge.py. Updated README.md, d
 
 Added FloorView.java, tests/live_projection.py and tests/java/FloorViewTest.java. Updated Bridge.java, bridge/demo.py, tests/live_bridge.py, docs/GAME_ADAPTER_SPEC.md and this handover. The demo below returned 80 known cells in one unseeded real run. Two reads were identical and WAIT advanced tick 0 to 1. All four live tests passed including paired hidden-state and fog memory checks. The fixture sets up temporary preferences and the release version before creating official level objects.
 
+### Phase 3B · Movement and masking
+
+Added bridge/java/StepActions.java. Updated Bridge.java, Protocol.java, bridge/demo.py, tests/live_bridge.py, tests/java/FloorViewTest.java, README.md, both interface specifications and this handover. A Python GameClient probe taking the first enabled direction walked from [0,0] to [0,-5] over five ticks, expanding terrain memory from 72 to 108 cells. All five live tests passed, including rejection of unsupported entrance steps, extra parameters and distant moves, with no progress on rejection. The paired-state fixture compares candidates and masks as well as observations.
+
 ## Current work
 
-Phase 3A projects public floor information. Next implement adjacent movement and masks, then demonstrate autonomous exploration.
+Observation and movement are live. Next demonstrate autonomous exploration.
 
 ## Pending work
 
@@ -91,7 +95,7 @@ Version pinning keeps source references reproducible. A separate launcher should
 
 ## Known issues
 
-- The smoke test only covers the floor 1 WAIT loop. Custom seeds require victory on release builds and are disabled in this bridge. JDK 25 printed LWJGL JNI warnings. Prefer the tested Microsoft JDK 17.
+- Only floor 1 WAIT and ordinary adjacent movement are supported. Custom seeds require victory on release builds and are disabled in this bridge. JDK 25 printed LWJGL JNI warnings. Prefer the tested Microsoft JDK 17.
 - Source and screenshot details are static evidence. Confirm cloak billing, overlapping recharge, decoy self-targeting and timing in a Windows run. Cached Rations minimum depths compute to 2/4/6 despite the comment saying 2/4/7.
 - No tested ML dependency set, action capacity, training schedule, reward calibration or benchmark. Keep original repository and upstream licensing separate when planning distribution.
 
@@ -141,7 +145,7 @@ Keep the normal game closed during live tests. The suite compares SHA-256 and la
 ## Next steps
 
 1. Re-run both suites and review the snapshot and mask rules. Keep the verified WAIT case as a regression test.
-2. Extend paired hidden-state tests to cover public masks and verify movement in the actual game.
+2. Implement a Python route planner over remembered terrain. Replan at each step using only enabled candidates.
 3. Explore using public information only. Stop at the first visible enemy or a bounded stopping condition.
 4. Cover equipment, visible enemies, Rogue abilities, end states and fixed progression. Freeze acquisition order and interface versions before Gymnasium or training work.
 

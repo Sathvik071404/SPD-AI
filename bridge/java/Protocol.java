@@ -12,7 +12,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Function;
 
-/** Phase 2 requests contain nested objects, ASCII identifiers and integer versions only. */
+/** Requests contain nested objects, ASCII identifiers, integer versions and signed cell pairs. */
 final class Protocol {
     private static final int MAX_LINE = 1024 * 1024;
     private static final Set<String> OPS = Set.of("reset_game", "get_observation",
@@ -41,7 +41,9 @@ final class Protocol {
     private static JSONObject parse(byte[] bytes) throws CharacterCodingException {
         String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
         // Bound nesting before calling the release's permissive org.json parser.
-        String syntax = text.replaceAll("\"[A-Za-z0-9_ -]*+\"", "0");
+        String number = "-?(?:0|[1-9][0-9]*+)";
+        String syntax = text.replaceAll("\\[\\s*" + number + "\\s*,\\s*" + number + "\\s*\\]", "0")
+                .replaceAll("\"[A-Za-z0-9_ -]*+\"", "0");
         int depth = 0;
         for (char c : syntax.toCharArray()) {
             if (c == '{') depth++;

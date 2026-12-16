@@ -31,8 +31,8 @@ class LiveBridgeTest(unittest.TestCase):
             initial = game.reset_game()
             self.assertEqual(game.revision, 0)
             self.assertEqual(initial["phase"], "ready")
-            self.assertEqual(initial["candidates"], [WAIT])
-            self.assertEqual(initial["mask"], [True])
+            self.assertEqual(initial["candidates"][0], WAIT)
+            self.assertIs(initial["mask"][0], True)
             obs = initial["observation"]
             self.assertEqual(set(obs), {"elapsed_ticks", "player", "rogue", "cells", "entities"})
             cells = {tuple(t["cell"]): t for t in obs["cells"]}
@@ -45,7 +45,7 @@ class LiveBridgeTest(unittest.TestCase):
             self.assertEqual(obs["player"], {
                 "class": "Rogue", "subclass": None, "armor_ability": None,
                 "hp": 20, "max_hp": 20, "level": 1, "floor": 1, "cell": [0, 0],
-                "hunger": "normal", "shield": 0,
+                "hunger": "normal", "shield": 0, "rooted": False,
             })
             self.assertEqual(obs["rogue"], {"invisible": False, "cloak_charge": 3, "cloak_cap": 3})
             profile = game.directory / "profile"
@@ -93,6 +93,35 @@ class LiveBridgeTest(unittest.TestCase):
             self.assertEqual(game.revision, 2)
         self.assertEqual(game.process.returncode, 0)
         self.assertFalse(game.directory.exists())
+
+    def test_adjacent_movement(self):
+        with GameClient() as game:
+            start = game.reset_game()
+            options = start["candidates"][1:]
+            self.assertEqual([a["params"]["cell"] for a in options],
+                             [[x, y] for y in (-1, 0, 1) for x in (-1, 0, 1) if x or y])
+            self.assertEqual(len(start["mask"]), 9)
+            step = next(a for a, ok in zip(options, start["mask"][1:]) if ok)
+            for params in ({"cell": [-2, 0]}, step["params"] | {"extra": 0}):
+                with self.assertRaisesRegex(BridgeError, "invalid_action"):
+                    game.perform_action({"id": "MOVE", "params": params})
+            self.assertEqual(start, game.get_observation())
+            after = game.perform_action(step)
+            self.assertEqual(after["outcome"], "applied")
+            obs = after["observation"]
+            self.assertEqual(obs["player"]["cell"], step["params"]["cell"])
+            self.assertEqual(obs["elapsed_ticks"], 1)
+            self.assertTrue({tuple(t["cell"]) for t in start["observation"]["cells"]}
+                            <= {tuple(t["cell"]) for t in obs["cells"]})
+            # The adjacent entrance would trigger a transition. It must remain masked.
+            stairs = {"id": "MOVE", "params": {"cell": [0, 0]}}
+            self.assertFalse(after["mask"][after["candidates"].index(stairs)])
+            with self.assertRaisesRegex(BridgeError, "invalid_action") as rejected:
+                game.perform_action(stairs)
+            self.assertFalse(rejected.exception.consumed)
+            self.assertEqual(game.revision, 1)
+            self.assertEqual(game.get_observation()["observation"], obs)
+            self.assertEqual(game.get_game_status()["phase"], "ready")
 
     def test_locked_profile_and_invalid_requests(self):
         with GameClient(badges=None) as game:

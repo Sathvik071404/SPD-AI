@@ -16,7 +16,7 @@ py -3.14 -m venv .venv
 
 The client compiles a separate Java launcher, opens the real game in a disposable profile, starts a fresh Rogue, compares two observations, sends WAIT and checks that the game clock advances exactly one tick. The spectator window closes automatically. Omit `--show` to hide it. Set `$env:SPD_AI_JDK` to the JDK root if needed.
 
-Only a copy of the earned badge file enters the worker. No save slot or game binary is edited in the original installation. The current action space contains WAIT only. No model has been trained.
+Only a copy of the earned badge file enters the worker. No save slot or game binary is edited in the original installation. The game currently accepts WAIT, MOVE and OPEN_DOOR. No model has been trained.
 
 ## Run tests
 

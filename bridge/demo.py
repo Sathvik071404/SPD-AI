@@ -30,7 +30,7 @@ def main():
         before = first["observation"]["elapsed_ticks"]
         print(f"get_observation twice  tick {before}, identical snapshots", flush=True)
         action = {"id": "WAIT", "params": {}}
-        if first["candidates"] != [action] or first["mask"] != [True]:
+        if first["candidates"][0] != action or not first["mask"][0]:
             raise RuntimeError("WAIT unavailable")
         updated = client.perform_action(action)
         after = client.get_observation()
