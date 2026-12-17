@@ -24,6 +24,14 @@ Only a copy of the earned badge file enters the worker. No save slot or game bin
 
 ## Run tests
 
+The explorer prints ordinary sight distance, currently visible cells and total known cells separately. [Vision and memory](docs/VISION_AND_MEMORY.md) describes how the agent handles fog, lighting and per-floor history. To check the planner against generated Demon Halls, boss and final-floor entrances in an isolated JVM, run the following from PowerShell.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p live_projection.py -v
+```
+
+This checks decisions on generated observations. The playable demonstration still starts on floor 1 and stops at enemy sight.
+
 The first command checks the fixed build and planner. The second launches the game and verifies isolation using the default package location. Close the regular game first so its own saves do not change during the integrity check.
 
 ```powershell

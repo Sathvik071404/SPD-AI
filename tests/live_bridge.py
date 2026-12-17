@@ -38,7 +38,8 @@ class LiveBridgeTest(unittest.TestCase):
             self.assertEqual(set(obs), {"elapsed_ticks", "player", "rogue", "cells", "entities", "vision", "branch"})
             self.assertEqual(obs["branch"], 0)
             self.assertEqual(obs["vision"], {"view_distance": 8, "sense_distance": 1,
-                                             "effects": {}, "torch_count": 0})
+                                             "effects": {}, "torch_count": 0,
+                                             "fov": [t["cell"] for t in obs["cells"]]})
             cells = {tuple(t["cell"]): t for t in obs["cells"]}
             self.assertEqual(len(cells), len(obs["cells"]))
             self.assertEqual(cells[0, 0]["terrain"], "stairs_up")
@@ -136,6 +137,14 @@ class LiveBridgeTest(unittest.TestCase):
                 self.assertEqual(data["phase"], "ready")
                 self.assertEqual(obs["player"]["class"], "Rogue")
                 visible = {tuple(t["cell"]) for t in obs["cells"] if t["visible"]}
+                self.assertEqual(visible, game.memory.current.visible)
+                self.assertEqual(visible, set(map(tuple, obs["vision"]["fov"])))
+                for t in obs["cells"]:
+                    if t["visible"]:
+                        self.assertEqual(t["last_seen"], obs["elapsed_ticks"])
+                    else:
+                        self.assertLess(t["last_seen"], obs["elapsed_ticks"])
+                        self.assertFalse({"item", "trap", "plant", "container"} & t.keys())
                 self.assertTrue(all(tuple(e["cell"]) in visible for e in obs["entities"]))
                 if history:
                     prior = history[-1]["observation"]

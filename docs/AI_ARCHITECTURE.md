@@ -4,6 +4,8 @@
 
 ## Running baseline
 
+Phase 3.5 separates [spatial memory, strategic search and tactical control](VISION_AND_MEMORY.md). The active controller reads a variable-sized current view. It can plan across remembered rooms without exposing distant cells as actionable. The full memory is independent of any future neural input crop.
+
 [Explorer](../bridge/explore.py) consumes the same public snapshot and action mask a learned policy will receive. The goal is an unvisited ordinary door or a traversable cell next to at least one unknown neighbor. Breadth-first search finds a shortest route in eight directions with cardinal directions first on ties. The search can backtrack through known cells, remembers objects last seen in fog and avoids occupied cells and known hazards. Only an enabled adjacent move can start a route. Python sends that single input and replans from the reply.
 
 Stop before another action on detecting a visible enemy. Other stops include terminal state, a blocked step, lack of enabled steps, no reachable frontier or an 80-step default budget. Unsupported prompts still terminate the worker with an error. Frontier exhaustion does not establish a fully explored floor. Loot, stairs and secret searches can gate further progress. Track cells learned, actual moves and the reason for stopping. Floor generation is unseeded, so a single run demonstrates behavior without estimating a win rate.

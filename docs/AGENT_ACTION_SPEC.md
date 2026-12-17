@@ -14,6 +14,8 @@ Global failures apply to every row. Reject unknown or masked tuples, bad types, 
 
 ## Implemented Windows mask
 
+Phase 3.5 derives these slots only from current local sight. The Python controller can use remembered cells for planning but requires the next cell in the current FOV and an enabled slot. Shrinking sight cannot turn historical terrain into an actionable destination.
+
 [StepActions](../bridge/java/StepActions.java) uses only the public observation. The fixed nine slots are WAIT, NW, N, NE, W, E, SW, S, SE. Directions carry the adjacent destination in spawn-relative coordinates. A visible ordinary closed door gets OPEN_DOOR. Every other direction gets MOVE. Missing and remembered-only neighbors always have a false mask. Root, visible occupants, items, containers, plants and nonwalkable terrain (including stairs, known active traps and locks) also disable movement.
 
 [Bridge](../bridge/java/Bridge.java) validates the complete enabled tuple. As in scenes/CellSelector.moveFromActions, it calls Hero.handle and then Hero.next for a move. It interrupts a different routed action before submission. A dispatched step ends with applied at the requested cell, blocked otherwise, or terminal on death. Use elapsed_ticks for actual cost. Unexpected prompts stop the worker. Automatic search, door changes, terrain effects and enemies remain under game control.

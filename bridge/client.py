@@ -11,6 +11,8 @@ import sys
 import tempfile
 import threading
 
+from .memory import SpatialMemory
+
 
 ROOT = Path(__file__).resolve().parents[1]
 GAME = Path.home() / "Downloads" / "ShatteredPD-v4.0.3-Windows"
@@ -57,7 +59,9 @@ class BridgeError(RuntimeError):
 class GameClient:
     """Use as a context manager. One caller and one outstanding request per JVM."""
 
-    def __init__(self, *, game=GAME, badges=PROFILE / "badges.dat", show=False, timeout=30):
+    def __init__(self, *, game=GAME, badges=PROFILE / "badges.dat", show=False, timeout=30, local_only=False):
+        self.memory = SpatialMemory()
+        self.local_only = local_only
         self.app = Path(game).resolve() / "app"
         self.badges = badges
         self.show = show
@@ -123,6 +127,16 @@ class GameClient:
                 raise RuntimeError("Mismatched response")
             if not response["ok"]:
                 raise BridgeError(response["error"])
+            obs = response["data"].get("observation")
+            if obs is not None:
+                floor = self.memory.observe(response["episode"], obs)
+                obs["vision"]["fov"] = [tile["cell"] for tile in obs["cells"]]
+                for tile in obs["cells"]:
+                    tile["last_seen"] = obs["elapsed_ticks"]
+                if not self.local_only:
+                    obs["cells"].extend(floor.remembered_cells())
+            elif response["data"].get("phase") == "terminal" and self.memory.current:
+                self.memory.current.visible.clear()
             return response
         except BridgeError as error:
             if error.consumed or error.code in {"unsupported_prompt", "unexpected_progress"}:

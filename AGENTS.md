@@ -53,7 +53,8 @@ Windows child JVM with a dedicated profile, game-thread input and public snapsho
 - [AI architecture](docs/AI_ARCHITECTURE.md) covers encoding, environment semantics, PPO and evaluation.
 - [Build validation](tests/test_rogue_build.py) independently pins metadata, selections, ranks, budgets and unlocks.
 - [WindowsGame.java](bridge/java/WindowsGame.java) hosts the isolated release game. [Bridge.java](bridge/java/Bridge.java) owns decisions. [Protocol.java](bridge/java/Protocol.java) handles request framing and replay protection.
-- [FloorView.java](bridge/java/FloorView.java) projects current sight and terrain memory. [Projection tests](tests/live_projection.py) run [paired states](tests/java/FloorViewTest.java) against official classes.
+- [FloorView.java](bridge/java/FloorView.java) projects local sight using [Vision.java](bridge/java/Vision.java). Java sends only current cells with a stable origin per depth and branch. [Projection tests](tests/live_projection.py) run [paired states](tests/java/FloorViewTest.java) and [generated floors](tests/java/VisionTest.java) against official classes.
+- [Spatial memory](bridge/memory.py) stores per-episode terrain and separate sightings. [Memory tests](tests/test_memory.py) cover variable vision, revisits, stale sightings and large maps. Read [vision and memory](docs/VISION_AND_MEMORY.md) before extending navigation.
 - [StepActions.java](bridge/java/StepActions.java) derives the nine public slots. [Explorer](bridge/explore.py) chooses steps and [planner tests](tests/test_explore.py) check routing and stops.
 - [client.py](bridge/client.py) builds and launches a private JVM. [demo.py](bridge/demo.py) runs the one-turn acceptance sequence.
 - [README.md](README.md) gives the Windows quick start. [Bridge guard tests](tests/test_bridge_config.py) and [live integration tests](tests/live_bridge.py) protect this milestone. LICENSE remains unchanged.
@@ -92,9 +93,15 @@ Final rerun on Windows Python 3.14 used the commands below plus `-m bridge.explo
 
 Added bridge/java/Vision.java, tests/java/VisionTest.java and [vision notes](docs/VISION_AND_MEMORY.md). Updated Bridge.java, FloorView.java, demo.py, FloorViewTest.java, live_projection.py, live_bridge.py and this handover. The demo and both suites below passed (10 unit and 6 integration tests). Real floor 1 reported sight 8, sense 1, no active vision effects and zero torches. The explorer moved 16 steps, 64 to 136 known cells. A separate test JVM generated depths 21–26 using the release classes and compared entrance FOVs. Recorded distances were 5, 4, 2, 2, 4, 4. No gameplay progression to those depths is claimed.
 
+### Phase 3.5 · Sparse memory and navigation
+
+Added bridge/memory.py and tests/test_memory.py. Updated bridge/client.py, demo.py, explore.py, java/FloorView.java, tests/java/FloorViewTest.java, VisionTest.java, live_bridge.py, live_projection.py, test_explore.py, README.md, AGENTS.md and the vision, adapter, action and AI documents. The default client reconstructs remembered terrain in Python. The explorer uses local_only=True with the same full spatial memory. StrategicPlanner finds routes or stages beside a known objective. Explorer executes one fresh, enabled, visible step.
+
+Ran both suites, the visible exploration demo, the WAIT demo and the projection command below. A real run moved four steps, entered a door, saw a marsupial rat at [3,11] and stopped with 20 HP, 97 visible and 117 known cells. Final rerun passed 15 unit and 6 integration tests, including 33,409 coordinates, changing sight and one enabled move selected on each generated entrance from 21 to 26. The live regression stopped on enemy sight after two steps, 56 to 90 known. WAIT advanced one tick. Profile and package integrity comparisons passed. Used git diff --check, git commit, git push origin spd-ai-windows and verified both remote refs.
+
 ## Current work
 
-Phase 3.5 visibility is live. Next separate persistent Python memory from the local view and verify navigation across floor sizes before combat.
+Phase 3.5 is verified within the limits below. The next requested milestone to plan is Phase 4A, public enemy targeting and health observations before introducing combat actions.
 
 ## Pending work
 
@@ -105,6 +112,8 @@ Extend observations, actions and prompts with leakage and lifecycle tests. Progr
 Version pinning keeps source references reproducible. A separate launcher should preserve upstream files. Snapshot revisions prevent stale actions. Public projections must precede mask creation. Freeze terminal data before death reveals secrets or victory identifies equipment. Distinguish genuine game endings from technical truncations.
 
 ## Known issues
+
+- Memory lasts for a client session. No real stair traversal or saved-run reload yet. Official generated Halls fixtures test entrance decisions only. Boss phase changes are source-reviewed. No full Halls playthrough or torch-use action was tested. The tests separately exercise the actual Light buff. Remote vision is conservatively filtered. Java still scans floor-sized arrays.
 
 - Only floor 1 WAIT, ordinary adjacent movement and door entry are supported. No combat yet. Objects, stairs and secret passages can block routes. A frontier stop does not mean the floor is cleared. Custom seeds require victory on release builds and are disabled in this bridge. JDK 25 printed LWJGL JNI warnings. Prefer the tested Microsoft JDK 17.
 - Source and screenshot details are static evidence. Confirm cloak billing, overlapping recharge, decoy self-targeting and timing in a Windows run. Cached Rations minimum depths compute to 2/4/6 despite the comment saying 2/4/7.
@@ -149,6 +158,8 @@ if ($LASTEXITCODE) { throw "Invalid JSON" }
 if ($LASTEXITCODE) { throw "Build validation failed" }
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -p "live_*.py" -v
 if ($LASTEXITCODE) { throw "Live bridge validation failed" }
+# Optional focused generated-floor check
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p live_projection.py -v
 git diff --check
 git diff --cached --check
 ```
@@ -157,7 +168,7 @@ Keep the normal game closed during live tests. The suite compares SHA-256 and la
 
 ## Next steps
 
-1. Finish sparse per-run, per-floor memory and variable-vision planner tests, then re-run both suites and watch bridge.explore --show.
+1. Re-run both suites and watch bridge.explore --show. Preserve the stop-on-sight explorer and local sight filtering. Demonstrate public enemy observations in a real encounter before enabling attacks.
 2. Inspect Hero.handle, attack resolution and the Windows UI for public enemy targeting and health. Add a revision-bound ATTACK for a visible adjacent hostile with paired mask tests.
 3. On a real Rogue run, demonstrate a combat decision, verify damage or a miss, then resume exploration when safe. Stop on unsupported prompts or terminal state.
 4. Cover pickups, stairs, equipment, Rogue abilities, end states and fixed progression. Freeze acquisition order and interface versions before Gymnasium or training work.

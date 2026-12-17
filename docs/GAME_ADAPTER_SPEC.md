@@ -23,11 +23,11 @@ The client returns the data object and tracks episode and revision separately. A
 
 ### Public floor snapshot
 
-[FloorView](../bridge/java/FloorView.java) covers floor 1. Positions are signed [x,y] from spawn, positive right and down. Subtract player.cell for offsets from the Rogue. Missing cells are unknown. No map dimensions or out-of-sight updates are sent.
+[FloorView](../bridge/java/FloorView.java) projects local sight from the first entry origin for each branch and floor. Signed [x,y] coordinates increase right and down. No dimensions, raw indexes or offscreen updates are sent. See [vision and memory](VISION_AND_MEMORY.md) for source references, Halls behavior and testing limits.
 
-- `cells` is row ordered. Each record has `cell`, `visible`, `terrain` and `walkable` (terrain suitable for ordinary steps, including doors, excluding stairs and known hazards). Only Level.heroFOV and Level.discoverable together admit new terrain. Dungeon.observe also marks adjacent cells visited, so visited alone cannot authorize disclosure. Mapping and special senses are outside this version.
-- Terrain uses public categories from levels/Terrain.java and Level.tileName. Secret doors look like walls and concealed traps like floor. A visible tile can include a revealed Trap.name, Plant.name or Heap.title under `trap`, `plant`, `item` or `container`. Require a seen, nonhidden heap. Remember only terrain when sight ends. Refresh on return.
-- `entities` includes cell, public label (Mob.name) and kind (enemy or other) for living visible occupants. Require current vision and a visible sprite. Exclude invisible and mind-vision-only mobs. Disguised chests get a container label, with no enemy flag or contents. No persistent actor IDs or AI targeting state.
+- The wire carries current `cells` with cell, visible, terrain and walkable. Visible extras can include trap, plant, item, item_kind or container. Secret doors look like walls and hidden traps like floor. The default Python client adds timestamps and remembered terrain. Unknown coordinates have no record.
+- `vision` includes ordinary view_distance, local sense_distance, displayed effects and accessible torch_count. The client adds fov from the visible coordinate list. `branch` and player.floor select the appropriate memory within the episode.
+- `entities` includes cell, public label and kind for living visible occupants. Require local vision and a visible sprite. Exclude invisible and mind-vision-only mobs. Disguised chests get a container label. Historical sightings stay in client memory outside the current entity list.
 
 The bridge accepts version 1 objects with ASCII identifiers, integer versions, signed integer coordinate pairs and nested action objects. One request at a time. Only an identical replay of the most recent valid request can use the cached reply. Older IDs are rejected. Unseeded play only. A lost connection or timeout invalidates the worker. A supported endgame flow, general prompts, full observation fields and the rest of the action table are future work.
 

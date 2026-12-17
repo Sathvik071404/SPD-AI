@@ -19,8 +19,6 @@ final class FloorView {
 
     FloorView(int origin) { this.origin = origin; }
 
-    private final Map<Integer, String> memory = new TreeMap<>();
-
     static JSONArray cell(int pos, int origin, int width) {
         return new JSONArray().put(pos % width - origin % width).put(pos / width - origin / width);
     }
@@ -70,24 +68,18 @@ final class FloorView {
                 occupants.put(mob.pos, mob);
             }
         }
-        for (int i = 0; i < level.length(); i++) {
-            if (!local[i]) continue;
-            var trap = level.traps.get(i);
-            memory.put(i, terrain(level.map[i], trap != null && trap.visible));
-        }
         JSONArray cells = new JSONArray();
         JSONArray entities = new JSONArray();
-        for (var entry : memory.entrySet()) {
-            int i = entry.getKey();
-            String terrain = entry.getValue();
-            boolean visible = local[i];
+        for (int i = 0; i < local.length; i++) {
+            if (!local[i]) continue;
+            var trap = level.traps.get(i);
+            String terrain = terrain(level.map[i], trap != null && trap.visible);
             JSONArray position = cell(i, origin, level.width());
-            JSONObject tile = new JSONObject().put("cell", position).put("visible", visible)
+            JSONObject tile = new JSONObject().put("cell", position).put("visible", true)
                     .put("terrain", terrain).put("walkable", walkable(terrain));
             cells.put(tile);
-            if (!visible) continue;
 
-            if (terrain.equals("trap")) tile.put("trap", level.traps.get(i).name());
+            if (terrain.equals("trap")) tile.put("trap", trap.name());
             var plant = level.plants.get(i);
             if (plant != null) tile.put("plant", plant.name());
             Heap heap = level.heaps.get(i);

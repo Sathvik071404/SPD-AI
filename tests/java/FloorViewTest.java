@@ -93,9 +93,9 @@ public final class FloorViewTest {
         level.heaps.clear();
         level.traps.clear();
         assert remembered.similar(read(view, level));
-        tile = remembered.getJSONArray("cells").getJSONObject(2);
-        assert !tile.getBoolean("visible") && tile.getString("terrain").equals("trap");
-        assert !tile.has("container") && !tile.has("trap");
+        // The wire carries current sight only. Python owns previously seen cells.
+        assert remembered.getJSONArray("cells").length() == 3;
+        assert !remembered.getJSONArray("mask").getBoolean(5);
         level.heroFOV[25] = true;
         assert read(view, level).getJSONArray("cells").getJSONObject(2).getString("terrain").equals("water");
     }

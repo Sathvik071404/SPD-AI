@@ -71,10 +71,12 @@ public final class VisionTest {
             for (int i = 0; i < visible.length; i++) {
                 assert visible[i] == (level.heroFOV[i] && level.discoverable[i]) : depth;
             }
-            JSONObject obs = new JSONObject();
+            JSONObject obs = new JSONObject().put("branch", Dungeon.branch).put("elapsed_ticks", 0)
+                    .put("vision", vision.json()).put("player", new JSONObject().put("floor", depth)
+                    .put("rooted", hero.rooted).put("cell", FloorView.cell(hero.pos, hero.pos, level.width())));
             new FloorView(hero.pos).append(obs, level, visible, hero.mindVisionEnemies);
-            System.out.println("Generated fixture depth " + depth + ", distance " + vision.distance()
-                    + ", visible " + obs.getJSONArray("cells").length());
+            JSONObject snapshot = StepActions.append(new JSONObject().put("phase", "ready").put("observation", obs));
+            System.out.println(snapshot);
         }
     }
 
@@ -101,6 +103,12 @@ public final class VisionTest {
         level.heroFOV[hero.pos + 10] = true;
         assert !normal.local(level, hero.pos)[hero.pos + 10];
         level.heroFOV[hero.pos + 10] = false;
+        // Even inside the numeric range, a remote patch behind a wall stays hidden.
+        level.map[hero.pos + 1] = Terrain.WALL;
+        assert !normal.local(level, hero.pos)[hero.pos + 2];
+        level.map[hero.pos + 1] = Terrain.SECRET_DOOR;
+        assert !normal.local(level, hero.pos)[hero.pos + 2];
+        level.map[hero.pos + 1] = Terrain.EMPTY;
         boolean[] narrowed = normal.local(level, hero.pos);
         narrowed[hero.pos + 1] = false;
         JSONObject obs = new JSONObject().put("player", new JSONObject()

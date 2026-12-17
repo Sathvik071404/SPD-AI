@@ -5,6 +5,7 @@ from collections import deque
 import time
 
 from .client import GAME, GameClient
+from .memory import SpatialMemory
 
 
 def neighbors(cell):
@@ -14,68 +15,76 @@ def neighbors(cell):
         yield x + dx, y + dy
 
 
-class Explorer:
-    def __init__(self):
-        self.visited = set()
-        self.objects = set()
+class StrategicPlanner:
+    """Find a shortest route to a frontier or staging cell beside a known objective."""
 
-    def choose(self, data):
-        """Return one currently enabled step or a reason to stop."""
+    def next_step(self, floor, here, enabled, objective=None):
+        targets = floor.objectives(objective) if objective else None
+        queue = deque([(here, None)])
+        seen = {here}
+        while queue:
+            cell, first = queue.popleft()
+            if targets is not None:
+                if any(n in targets for n in neighbors(cell)):
+                    return first
+            elif cell not in floor.visited:
+                if floor.tiles[cell].terrain == "door" or any(n not in floor.tiles for n in neighbors(cell)):
+                    return first
+            for nxt in neighbors(cell):
+                if nxt in seen or not floor.traversable(nxt):
+                    continue
+                if cell == here and nxt not in enabled:
+                    continue
+                seen.add(nxt)
+                queue.append((nxt, first or nxt))
+        return None
+
+
+class Explorer:
+    """Tactical controller for one run. Consume one fresh snapshot per decision."""
+
+    def __init__(self):
+        self.memory = SpatialMemory()
+        self.planner = StrategicPlanner()
+
+    def choose(self, data, floor=None):
         if data["phase"] != "ready":
             return None, data["phase"]
         obs = data["observation"]
+        if floor is None:  # Standalone observations, e.g. replay or simulation.
+            floor = self.memory.observe(data.get("episode"), obs)
         if any(e["kind"] == "enemy" for e in obs["entities"]):
             return None, "enemy_visible"
         if data.get("outcome") == "blocked":
             return None, "blocked"
 
-        here = tuple(obs["player"]["cell"])
-        self.visited.add(here)
-        tiles = {tuple(t["cell"]): t for t in obs["cells"]}
-        for cell, tile in tiles.items():
-            if tile["visible"]:
-                if any(k in tile for k in ("container", "item", "plant")):
-                    self.objects.add(cell)
-                else:
-                    self.objects.discard(cell)
-        occupied = {tuple(e["cell"]) for e in obs["entities"]}
-        steps = {tuple(a["params"]["cell"]): a
-                 for a, ok in zip(data["candidates"], data["mask"], strict=True)
-                 if ok and a["id"] in ("MOVE", "OPEN_DOOR")}
+        steps = {}
+        for action, ok in zip(data["candidates"], data["mask"], strict=True):
+            if ok and action["id"] in ("MOVE", "OPEN_DOOR"):
+                target = tuple(action["params"]["cell"])
+                if target in floor.visible and floor.traversable(target):
+                    steps[target] = action
         if not steps:
             return None, "no_step"
-
-        # Breadth-first search over known terrain. Carry the first action of each
-        # route so a later step can never be issued against a stale observation.
-        queue = deque([(here, None)])
-        seen = {here}
-        while queue:
-            cell, first = queue.popleft()
-            if cell not in self.visited and (tiles[cell]["terrain"] == "door"
-                                             or any(n not in tiles for n in neighbors(cell))):
-                return first, None
-            for nxt in neighbors(cell):
-                if nxt in seen or nxt in self.objects or nxt in occupied:
-                    continue
-                if nxt not in tiles or not tiles[nxt]["walkable"]:
-                    continue
-                if cell == here and nxt not in steps:
-                    continue
-                seen.add(nxt)
-                queue.append((nxt, first or steps[nxt]))
-        return None, "no_reachable_frontier"
+        here = tuple(obs["player"]["cell"])
+        target = self.planner.next_step(floor, here, steps)
+        if target is None:
+            return None, "no_reachable_frontier"
+        return steps[target], None
 
 
 def explore(game, max_steps=80, *, show=False, log=print):
     planner = Explorer()
     data = game.reset_game()
-    initial = len(data["observation"]["cells"])
-    log(f"Rogue on floor 1 at [0, 0] with {initial} known cells")
+    memory = getattr(game, "memory", None)
+    obs = data["observation"]
+    initial = len(obs["cells"])
+    log(f'Rogue on floor {obs["player"]["floor"]} at {obs["player"]["cell"]} with {initial} known cells')
     if show:
         time.sleep(1.5)
     moves = doors = 0
     while True:
-        action, reason = planner.choose(data)
+        action, reason = planner.choose(data, memory.current if memory else None)
         if reason:
             break
         if moves >= max_steps:
@@ -87,15 +96,19 @@ def explore(game, max_steps=80, *, show=False, log=print):
             doors += int(action["id"] == "OPEN_DOOR")
         obs = data["observation"]
         if obs:
+            known = len(memory.current.tiles) if memory else len(obs["cells"])
+            visible = sum(t["visible"] for t in obs["cells"])
             log(f'{moves:3}  {action["id"]:9} {obs["player"]["cell"]}  '
-                f'tick {obs["elapsed_ticks"]}  known {len(obs["cells"])}  '
+                f'tick {obs["elapsed_ticks"]}  sight {obs["vision"]["view_distance"]}  '
+                f'visible {visible}  known {known}  '
                 f'HP {obs["player"]["hp"]}')
         if show:
             time.sleep(0.28)
     obs = data["observation"]
     log(f"Stopped ({reason})  steps {moves}  doors opened {doors}")
     if obs:
-        log(f'Known cells  {initial} -> {len(obs["cells"])}')
+        final = len(memory.current.tiles) if memory else len(obs["cells"])
+        log(f'Known cells  {initial} -> {final}')
         for e in obs["entities"]:
             if e["kind"] == "enemy":
                 log(f'Visible enemy  {e["label"]} at {e["cell"]}')
@@ -112,7 +125,7 @@ def main():
     args = parser.parse_args()
     if args.max_steps < 1:
         parser.error("--max-steps must be positive")
-    with GameClient(game=args.game, show=args.show) as game:
+    with GameClient(game=args.game, show=args.show, local_only=True) as game:
         explore(game, args.max_steps, show=args.show, log=lambda line: print(line, flush=True))
 
 
