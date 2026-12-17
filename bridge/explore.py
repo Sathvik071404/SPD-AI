@@ -18,8 +18,8 @@ def neighbors(cell):
 class StrategicPlanner:
     """Find a shortest route to a frontier or staging cell beside a known objective."""
 
-    def next_step(self, floor, here, enabled, objective=None):
-        targets = floor.objectives(objective) if objective else None
+    def next_step(self, floor, here, enabled, objective=None, *, target=None):
+        targets = {target} if target is not None else (floor.objectives(objective) if objective else None)
         queue = deque([(here, None)])
         seen = {here}
         while queue:
@@ -58,12 +58,7 @@ class Explorer:
         if data.get("outcome") == "blocked":
             return None, "blocked"
 
-        steps = {}
-        for action, ok in zip(data["candidates"], data["mask"], strict=True):
-            if ok and action["id"] in ("MOVE", "OPEN_DOOR"):
-                target = tuple(action["params"]["cell"])
-                if target in floor.visible and floor.traversable(target):
-                    steps[target] = action
+        steps = self.legal_steps(data, floor)
         if not steps:
             return None, "no_step"
         here = tuple(obs["player"]["cell"])
@@ -71,6 +66,16 @@ class Explorer:
         if target is None:
             return None, "no_reachable_frontier"
         return steps[target], None
+
+    @staticmethod
+    def legal_steps(data, floor):
+        steps = {}
+        for action, ok in zip(data["candidates"], data["mask"], strict=True):
+            if ok and action["id"] in ("MOVE", "OPEN_DOOR"):
+                target = tuple(action["params"]["cell"])
+                if target in floor.visible and floor.traversable(target):
+                    steps[target] = action
+        return steps
 
 
 def explore(game, max_steps=80, *, show=False, log=print):

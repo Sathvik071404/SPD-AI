@@ -10,6 +10,18 @@ Phase 3.5 separates [spatial memory, strategic search and tactical control](VISI
 
 Stop before another action on detecting a visible enemy. Other stops include terminal state, a blocked step, lack of enabled steps, no reachable frontier or an 80-step default budget. Unsupported prompts still terminate the worker with an error. Frontier exhaustion does not establish a fully explored floor. Loot, stairs and secret searches can gate further progress. Track cells learned, actual moves and the reason for stopping. Floor generation is unseeded, so a single run demonstrates behavior without estimating a win rate.
 
+## Optional deterministic combat
+
+[CombatController](../bridge/combat.py) is an alternative decision policy above the same GameClient. With no visible hostile it delegates to Explorer. With a current rat or snake it considers only visible positions and the latest advertised mask. Enemy reports in memory cannot authorize attacks. Unsupported hostiles, blocked steps, prompts and terminal states stop further inputs. Only an official defeat message confirms a kill. A clear field permits exploration even if a previously visible enemy moved away.
+
+- Tactics is an immutable configuration passed into CombatController. The default retreat threshold is (HP + shield) / max HP at or below 35%. Use 60% if more than one enemy is visible or ordinary sight is at most 3. These values are adjustable policy choices.
+- Compare escape steps by greatest minimum distance to visible enemies, fewest adjacent enemies, fewest known neighboring traps or chasms, then preference for previously visited ground. Require an improvement in separation or immediate exposure to retreat. If trapped with a legal attack, fight. Stop if there is no safe alternative.
+- Among adjacent legal targets, prefer a lower remaining health band. Favor a rat on ties because sewer snakes are difficult to hit directly (actors/mobs/Snake.java). Do not estimate hidden damage or read intent.
+- At distance two, allow one WAIT per encounter to let the opponent close. Otherwise reuse the strategic breadth-first search toward a cell beside the current target. Reject initial steps between two opponents. Consider repositioning when the approach fails. Only the first action is submitted.
+- Default caps are four retreat moves and 30 decisions per continuous sighting. Losing sight resets these counters. The run budget defaults to 80 actions. No learned weights or training dependencies are used.
+
+[The live trace](PHASE4_RUN.md) records the first full combat demonstration. A separate 50-action game showed the cost of direct snake attacks. HP dropped from 19 to 11 between ticks 40 and 45. The Rogue retreated at tick 46, defeated a snake at tick 47 (XP 2 to 4) and resumed exploration at tick 48. This is basic support. Door ambushes and deliberate surprise attacks remain future work.
+
 ## Ownership and data flow
 
 ```text

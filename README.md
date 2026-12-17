@@ -1,8 +1,8 @@
 # SPD-AI
 
-Windows desktop bridge for a fixed Rogue → Assassin → Smoke Bomb player in Shattered Pixel Dungeon 4.0.3. The `spd-ai-windows` branch runs autonomous floor 1 exploration. `main` preserves the Phase 1 specifications.
+Windows desktop bridge for a fixed Rogue → Assassin → Smoke Bomb player in Shattered Pixel Dungeon 4.0.3. The `spd-ai-windows` branch runs autonomous floor 1 exploration with optional melee combat. `main` preserves the Phase 1 specifications.
 
-## Watch the Rogue explore
+## Watch the Rogue explore and fight
 
 Use Windows Python 3.14, JDK 17, a working desktop graphics session and the [official Windows 4.0.3 release](https://github.com/00-Evan/shattered-pixel-dungeon/releases/tag/v4.0.3). Extract the package to `$HOME\Downloads\ShatteredPD-v4.0.3-Windows` or provide the extracted directory with `--game`. The normal desktop profile must already have earned the Rogue unlock.
 
@@ -11,6 +11,18 @@ From the repository root in PowerShell, run the venv command once and then start
 ```powershell
 git switch spd-ai-windows
 py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -B -m bridge.combat --show --max-actions 30
+```
+
+[Combat mode](bridge/combat.py) takes one decision at a time. It explores, approaches, holds, attacks or retreats, then resumes exploration once no hostile remains visible. Watch the HP, XP, visible health bands and confirmed defeats in PowerShell. The default budget is 80 actions, including waits and attacks. See the [30-turn live run](docs/PHASE4_RUN.md). Dungeon layouts and outcomes vary.
+
+Ordinary melee is enabled for marsupial rats and sewer snakes. The controller stops on unsupported enemies, an unsupported prompt, a blocked turn, no safe route, exhausted limits or game end. It can still take damage or die. There is no equipment management, cloak use or training.
+
+## Watch exploration only
+
+To stop at the first enemy sighting, use the original command.
+
+```powershell
 .\.venv\Scripts\python.exe -B -m bridge.explore --show
 ```
 
@@ -32,7 +44,7 @@ The explorer prints ordinary sight distance, currently visible cells and total k
 
 This checks decisions on generated observations. The playable demonstration still starts on floor 1 and stops at enemy sight.
 
-The first command checks the fixed build and planner. The second launches the game and verifies isolation using the default package location. Close the regular game first so its own saves do not change during the integrity check.
+The first command checks the fixed build, exploration, memory and combat decisions. The second launches the game and verifies isolation using the default package location. Close the regular game first so its own saves do not change during the integrity check.
 
 ```powershell
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v

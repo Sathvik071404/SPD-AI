@@ -30,7 +30,7 @@ Official Java desktop game and Windows adapter, UTF-8 JSON lines and Python 3.14
 
 ## Current architecture
 
-Windows child JVM with a dedicated profile, game-thread input and public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` (WAIT, MOVE, OPEN_DOOR, ATTACK) and `get_game_status`. Java runs the real release game through LWJGL3 with its window hidden by default. The scripted Python explorer searches known cells for doors and the edge of explored terrain, checks the public mask and sends one step at a time. Future Python work includes progression and a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No training environment or model exists.
+Windows child JVM with a dedicated profile, game-thread input and public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` (WAIT, MOVE, OPEN_DOOR, ATTACK) and `get_game_status`. Java runs the real release game through LWJGL3 with its window hidden by default. Opt-in bridge.combat delegates exploration to Explorer and selects melee, approach, repositioning, a bounded wait or retreat only on fresh sightings. The scripted Python explorer searches known cells for doors and the edge of explored terrain, checks the public mask and sends one step at a time. Future Python work includes progression and a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No training environment or model exists.
 
 ## Fixed Rogue build
 
@@ -56,6 +56,7 @@ Windows child JVM with a dedicated profile, game-thread input and public snapsho
 - [FloorView.java](bridge/java/FloorView.java) projects local sight using [Vision.java](bridge/java/Vision.java). Java sends only current cells with a stable origin per depth and branch. [Projection tests](tests/live_projection.py) run [paired states](tests/java/FloorViewTest.java) and [generated floors](tests/java/VisionTest.java) against official classes.
 - [Spatial memory](bridge/memory.py) stores per-episode terrain and separate sightings. [Memory tests](tests/test_memory.py) cover variable vision, revisits, stale sightings and large maps. Read [vision and memory](docs/VISION_AND_MEMORY.md) before extending navigation.
 - [StepActions.java](bridge/java/StepActions.java) derives nine base slots and one per visible hostile. [CombatView.java](bridge/java/CombatView.java) projects public combat information. [Explorer](bridge/explore.py) chooses steps and [planner tests](tests/test_explore.py) check routing and stops.
+- [CombatController](bridge/combat.py) consumes public snapshots and action masks. See [unit tests](tests/test_combat.py), [real combat regression](tests/live_combat.py) and the [30-turn Windows record](docs/PHASE4_RUN.md).
 - [client.py](bridge/client.py) builds and launches a private JVM. [demo.py](bridge/demo.py) runs the one-turn acceptance sequence.
 - [README.md](README.md) gives the Windows quick start. [Bridge guard tests](tests/test_bridge_config.py) and [live integration tests](tests/live_bridge.py) protect this milestone. LICENSE remains unchanged.
 
@@ -109,9 +110,17 @@ Ran the unit suite, focused live_projection.py and bridge.explore --show below. 
 
 Added ATTACK with params.entity and params.cell to StepActions.java and Bridge.java. Updated tests/java/FloorViewTest.java, VisionTest.java, tests/live_bridge.py, README.md, docs/AGENT_ACTION_SPEC.md, docs/GAME_ADAPTER_SPEC.md and AGENTS.md. Only visible adjacent rats and sewer snakes with a current revision handle are eligible. Hero.handle and Hero.next drive normal resolution. Only an exact visible defeat message sets defeated on the reply. Both suites passed (15 unit and 6 integration tests), including masking, stale targets, mismatched coordinates and invalid actions. A temporary GameClient probe waited until a rat was adjacent, attacked at tick 3, saw bar 4/4 become 1/4 and confirmed defeat at tick 5 with 1 XP and 20 HP. No retaliation damage in that sample.
 
+### Phase 4C · Autonomous combat and return to exploration
+
+Added bridge/combat.py, tests/test_combat.py, tests/live_combat.py and docs/PHASE4_RUN.md. Updated bridge/explore.py, README.md, docs/AI_ARCHITECTURE.md, docs/GAME_ADAPTER_SPEC.md, docs/VISION_AND_MEMORY.md and this handover. The original explorer remains available. The optional combat policy reuses BFS and movement masks. Tactics sets the retreat thresholds and encounter budgets. The engine processes every attempt.
+
+Ran both suites, bridge.explore --show and bridge.combat --show --max-actions 30. The real 30-turn run defeated three marsupial rats on ticks 8, 11 and 29 with net HP loss on ticks 10, 27 and 28. Exploration resumed on ticks 12 and 30. The Rogue survived at 17/20 HP and 3 XP. Two further 50-action GameClient probes used combat.play. The second included a retreat at tick 46, a sewer snake defeat at 47 and resumed movement at 48. These are unseeded runs. No injected stats or test floors were used for combat.
+
+Final Windows Python 3.14 validation passed 21 unit and 7 integration tests. The strengthened live regression rejected forged coordinates and expired handles without cost, recorded rat defeats at ticks 5 and 8, HP 20 to 19 at tick 6, 2 XP and exploration resumption on tick 9. The exploration-only regression stopped on sight at tick 19. Game and personal profile SHA-256 hashes and write times matched. Ran git diff --check, git diff --cached --check, git commit, git push origin spd-ai-windows, git rev-parse HEAD and git ls-remote for both branches per milestone.
+
 ## Current work
 
-Phase 4B verified. Next demonstrate automated decisions, retaliation and resumed exploration.
+Phase 4A–4C verified on Windows. The next proposed milestone is Phase 5A, visible loose item pickup and public inventory confirmation during autonomous exploration.
 
 ## Pending work
 
@@ -125,6 +134,7 @@ Version pinning keeps source references reproducible. A separate launcher should
 
 - Memory lasts for a client session. No real stair traversal or saved-run reload yet. Official generated Halls fixtures test entrance decisions only. Boss phase changes are source-reviewed. No full Halls playthrough or torch-use action was tested. The tests separately exercise the actual Light buff. Remote vision is conservatively filtered. Java still scans floor-sized arrays.
 
+- Rats and snakes only. The controller can take heavy damage against snakes. No surprise-attack routing. Public HP deltas are net turn changes. Unchanged health bands cannot distinguish a miss from mitigation. Limits and unsupported prompts stop the demo. Natural layouts can vary, and the live combat test allows four disposable runs.
 - Floor 1 supports WAIT, ordinary steps, doors and limited adjacent melee. Other enemies, ranged attacks, bosses and Rogue abilities are unsupported. Objects, stairs and secret passages can block routes. A frontier stop does not mean the floor is cleared. Custom seeds require victory on release builds and are disabled in this bridge. JDK 25 printed LWJGL JNI warnings. Prefer the tested Microsoft JDK 17.
 - Source and screenshot details are static evidence. Confirm cloak billing, overlapping recharge, decoy self-targeting and timing in a Windows run. Cached Rations minimum depths compute to 2/4/6 despite the comment saying 2/4/7.
 - No tested ML dependency set, action capacity, training schedule, reward calibration or benchmark. Keep original repository and upstream licensing separate when planning distribution.
@@ -149,9 +159,10 @@ Get-Item "$win\Shattered Pixel Dungeon.exe", "$win\app\core-4.0.3.jar", "$win\ap
 Get-ChildItem $pics -File
 ```
 
-The source tree and screenshots are reference inputs. The demo needs the Windows package, a working desktop graphics context, an earned Rogue badge and JDK 17. Use `$env:SPD_AI_JDK` for an explicit JDK root. By default the client prefers Microsoft JDK 17 and falls back to javac on PATH. Each launch compiles in a fresh temporary directory. Run from the repository root. The first command shows autonomous exploration. The original WAIT regression is also available.
+The source tree and screenshots are reference inputs. The demo needs the Windows package, a working desktop graphics context, an earned Rogue badge and JDK 17. Use `$env:SPD_AI_JDK` for an explicit JDK root. By default the client prefers Microsoft JDK 17 and falls back to javac on PATH. Each launch compiles in a fresh temporary directory. Run from the repository root. The first command shows combat and the second shows exploration only. The original WAIT regression is also available.
 
 ```powershell
+.\.venv\Scripts\python.exe -B -m bridge.combat --show --max-actions 30
 .\.venv\Scripts\python.exe -B -m bridge.explore --show
 .\.venv\Scripts\python.exe -B -m bridge.explore
 .\.venv\Scripts\python.exe -B -m bridge.demo
@@ -178,10 +189,10 @@ Keep the normal game closed during live tests. The suite compares SHA-256 and la
 
 ## Next steps
 
-1. Preserve the stop-on-sight explorer and local sight filtering. Keep handles out of historical memory.
-2. Integrate deterministic tactics with the existing explorer in opt-in combat mode.
-3. On a real Rogue run, demonstrate a combat decision, verify damage or a miss, then resume exploration when safe. Stop on unsupported prompts or terminal state.
-4. Cover pickups, stairs, equipment, Rogue abilities, end states and fixed progression. Freeze acquisition order and interface versions before Gymnasium or training work.
+1. Re-run both suites and preserve the stop-on-sight and combat commands as separate regressions.
+2. For Phase 5A inspect Hero.handle, pickup resolution, Heap and displayed inventory titles. Design one revision-bound action for a visible loose item.
+3. Test hidden contents, stale item references, inventory constraints and prompt stops. On a real Rogue run show a pickup, verify the displayed inventory change and resume play.
+4. Cover stairs, equipment, Rogue abilities, end states and fixed progression. Freeze acquisition order and interface versions before Gymnasium or training work.
 
 ## Agent handover protocol
 
