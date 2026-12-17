@@ -71,7 +71,8 @@ class LiveBridgeTest(unittest.TestCase):
 
             with self.assertRaisesRegex(BridgeError, "already_started"):
                 game.reset_game()
-            for action in ({"id": "MOVE", "params": {}}, {"id": "WAIT", "params": {"extra": 1}}):
+            for action in ({"id": "MOVE", "params": {}}, {"id": "WAIT", "params": {"extra": 1}},
+                           {"id": "ATTACK", "params": {"entity": "r0_0", "cell": [1, 0]}}):
                 with self.assertRaisesRegex(BridgeError, "invalid_action") as rejected:
                     game.perform_action(action)
                 self.assertIs(rejected.exception.consumed, False)
@@ -163,6 +164,14 @@ class LiveBridgeTest(unittest.TestCase):
                     distance = max(abs(x-y) for x, y in zip(e["cell"], obs["player"]["cell"]))
                     self.assertEqual(e["distance"], distance)
                     self.assertEqual(e["adjacent"], distance == 1)
+                    attack = {"id": "ATTACK", "params": {"entity": e["handle"], "cell": e["cell"]}}
+                    index = data["candidates"].index(attack)
+                    if distance != 1:
+                        self.assertFalse(data["mask"][index])
+                        with self.assertRaisesRegex(BridgeError, "invalid_action") as rejected:
+                            game.perform_action(attack)
+                        self.assertFalse(rejected.exception.consumed)
+                        self.assertEqual(game.get_observation()["observation"], obs)
                 if history:
                     prior = history[-1]["observation"]
                     self.assertFalse(any(e["kind"] == "enemy" for e in prior["entities"]))

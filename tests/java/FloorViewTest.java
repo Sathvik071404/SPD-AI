@@ -17,7 +17,8 @@ import org.json.JSONObject;
 public final class FloorViewTest {
     private static JSONObject read(FloorView view, SewerLevel level) {
         JSONObject result = new JSONObject().put("revision", 0).put("elapsed_ticks", 0);
-        result.put("player", new JSONObject().put("cell", FloorView.cell(24, 24, 7)).put("rooted", false));
+        result.put("player", new JSONObject().put("cell", FloorView.cell(24, 24, 7))
+                .put("rooted", false).put("charmed", false));
         view.append(result, level, level.heroFOV, List.of());
         JSONObject decision = StepActions.append(new JSONObject().put("observation", result));
         result.put("mask", decision.getJSONArray("mask")).put("candidates", decision.getJSONArray("candidates"));
@@ -74,6 +75,7 @@ public final class FloorViewTest {
         assert shown.getBoolean("adjacent") && shown.getString("type").equals("rat");
         assert shown.getInt("health_bar") == 4 && !shown.has("hp") && !shown.has("state");
         assert shown.getString("handle").equals("r0_0");
+        checkAttacks(before, rat);
         rat.pos = 17;
         level.mobs.add(rat);
         assert before.similar(read(view, level));
@@ -102,5 +104,38 @@ public final class FloorViewTest {
         assert !remembered.getJSONArray("mask").getBoolean(5);
         level.heroFOV[25] = true;
         assert read(view, level).getJSONArray("cells").getJSONObject(2).getString("terrain").equals("water");
+    }
+
+    private static void checkAttacks(JSONObject baseline, Rat rat) {
+        JSONObject obs = new JSONObject(baseline.toString());
+        var enemies = obs.getJSONArray("entities");
+        for (int pos : new int[]{25, 23, 26, 17}) {
+            enemies.put(CombatView.entity(rat, FloorView.cell(pos, 24, 7), obs, enemies.length()));
+        }
+        // Two adjacent choices, one distant and one outside current sight.
+        obs.getJSONArray("cells").getJSONObject(0).put("terrain", "floor").put("walkable", true);
+        JSONObject data = StepActions.append(new JSONObject().put("observation", obs));
+        var options = data.getJSONArray("candidates");
+        JSONObject first = options.getJSONObject(9);
+        assert StepActions.enabled(data, first);
+        assert StepActions.enabled(data, options.getJSONObject(10));
+        assert !StepActions.enabled(data, options.getJSONObject(11));
+        assert !StepActions.enabled(data, options.getJSONObject(12));
+        assert !data.getJSONArray("mask").getBoolean(5);
+        JSONObject forged = new JSONObject(first.toString());
+        forged.getJSONObject("params").put("entity", "r0_1");
+        assert !StepActions.enabled(data, forged);
+        enemies.getJSONObject(0).put("type", "other");
+        assert !StepActions.enabled(StepActions.append(data), first);
+        enemies.getJSONObject(0).put("type", "snake");
+        assert StepActions.enabled(StepActions.append(data), first);
+        obs.getJSONObject("player").put("charmed", true);
+        assert !StepActions.enabled(StepActions.append(data), first);
+        obs.getJSONObject("player").put("charmed", false).put("rooted", true);
+        assert StepActions.enabled(StepActions.append(data), first);
+        enemies.getJSONObject(0).put("handle", "r1_0");
+        assert !StepActions.enabled(StepActions.append(data), first);
+        enemies.remove(0);
+        assert !StepActions.enabled(StepActions.append(data), first);
     }
 }

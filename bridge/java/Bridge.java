@@ -2,6 +2,11 @@ package spdai;
 
 import com.shatteredpixel.shatteredpixeldungeon.*;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.watabou.utils.Signal;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.*;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
@@ -25,6 +30,8 @@ public final class Bridge extends WindowsGame {
     private record FloorKey(int depth, int branch) {}
     private final java.util.Map<FloorKey, FloorView> floors = new java.util.HashMap<>();
     private int destination = -1;
+    private Signal.Listener<String> defeatListener;
+    private volatile boolean defeated;
     private boolean advancing;
     private boolean lost;
     private float lastTick;
@@ -62,6 +69,11 @@ public final class Bridge extends WindowsGame {
                 .put("ok", error == null);
         if (error == null) response.put("data", data);
         else response.put("error", new JSONObject().put("code", error).put("consumed", advancing));
+        if (defeatListener != null) {
+            GLog.update.remove(defeatListener);
+            defeatListener = null;
+            if (error == null && !lost) data.put("defeated", defeated);
+        }
         pending = null;
         advancing = false;
         request.reply.complete(response);
@@ -149,6 +161,10 @@ public final class Bridge extends WindowsGame {
             reject("invalid_action");
             return;
         }
+        if (action.getString("id").equals("ATTACK")) {
+            attack(hero, action.getJSONObject("params").getJSONArray("cell"));
+            return;
+        }
         advancing = true;
         if (action.getString("id").equals("WAIT")) {
             hero.rest(false);
@@ -162,6 +178,34 @@ public final class Bridge extends WindowsGame {
         } else {
             hero.interrupt();
         }
+    }
+
+    private void attack(Hero hero, JSONArray xy) {
+        int cell = origin + xy.getInt(0) + xy.getInt(1) * Dungeon.level.width();
+        // Only reached after matching the entire public candidate, including its handle.
+        if (!Dungeon.level.adjacent(hero.pos, cell) || !Dungeon.level.heroFOV[cell]
+                || !(Actor.findChar(cell) instanceof Mob mob) || mob.alignment != Char.Alignment.ENEMY
+                || mob.invisible != 0 || !mob.isAlive() || hero.isCharmedBy(mob)) {
+            reject("invalid_action");
+            return;
+        }
+        if (!hero.handle(cell) || !(hero.curAction instanceof HeroAction.Attack routed)
+                || routed.target != mob) {
+            hero.interrupt();
+            reject("invalid_action");
+            return;
+        }
+        // Char.attack publishes this exact message only for a visible hero defeat of an enemy.
+        // Never forward the general log or infer death from a disappearing sprite.
+        String expected = Messages.capitalize(Messages.get(Char.class, "defeat", mob.name()));
+        defeated = false;
+        defeatListener = message -> {
+            if (expected.equals(message)) defeated = true;
+            return false;
+        };
+        GLog.update.add(defeatListener);
+        advancing = true;
+        hero.next();
     }
 
     private JSONObject observe(Hero hero, float tick) {

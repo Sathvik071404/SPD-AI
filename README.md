@@ -16,11 +16,11 @@ py -3.14 -m venv .venv
 
 Python starts the official game in a disposable profile. The Rogue chooses a route toward doors and the edge of the known map. Watch the steps in the game window and follow the coordinates, clock, known cell count and HP in PowerShell. The window stays open for four seconds at the end. Omit `--show` to hide it. Set `$env:SPD_AI_JDK` to the JDK root if needed.
 
-The explorer stops when an enemy appears, a step is blocked, no suitable route remains, the game ends or the step limit is reached. Use `--max-steps 20` to shorten the default 80-step budget. Each dungeon is random. In one Windows demonstration the Rogue opened doors on steps 4 and 18, expanded its map from 81 to 204 cells and stopped next to a marsupial rat. Combat and loot collection are future work.
+The explorer stops when an enemy appears, a step is blocked, no suitable route remains, the game ends or the step limit is reached. Use `--max-steps 20` to shorten the default 80-step budget. Each dungeon is random. In one Windows demonstration the Rogue opened doors on steps 4 and 18, expanded its map from 81 to 204 cells and stopped next to a marsupial rat. The separate attack interface supports ordinary adjacent melee. Loot collection remains future work.
 
 To repeat the original one-turn test instead, run `.\.venv\Scripts\python.exe -B -m bridge.demo --show`. It checks two identical reads followed by a single WAIT.
 
-Only a copy of the earned badge file enters the worker. No save slot or game binary is edited in the original installation. The game currently accepts WAIT, MOVE and OPEN_DOOR. No model has been trained.
+Only a copy of the earned badge file enters the worker. No save slot or game binary is edited in the original installation. The game currently accepts WAIT, MOVE, OPEN_DOOR and ATTACK. No model has been trained.
 
 ## Run tests
 

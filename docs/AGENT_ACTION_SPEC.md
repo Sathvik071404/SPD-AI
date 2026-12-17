@@ -1,6 +1,6 @@
 # Agent actions and masking · proposed v1
 
-Applies only to the [Windows bridge](GAME_ADAPTER_SPEC.md) and [fixed build](../config/rogue_build.json). Phase 3B implements WAIT, MOVE and OPEN_DOOR. Other rows are future requirements and are rejected by the current adapter. References use the [mechanics source root](ROGUE_MECHANICS_SPEC.md). H means `actors/hero/Hero.java`.
+Applies only to the [Windows bridge](GAME_ADAPTER_SPEC.md) and [fixed build](../config/rogue_build.json). Phase 4B implements WAIT, MOVE, OPEN_DOOR and ATTACK. Other rows are future requirements and are rejected by the current adapter. References use the [mechanics source root](ROGUE_MECHANICS_SPEC.md). H means `actors/hero/Hero.java`.
 
 ## One input per decision
 
@@ -16,9 +16,19 @@ Global failures apply to every row. Reject unknown or masked tuples, bad types, 
 
 Phase 3.5 derives these slots only from current local sight. The Python controller can use remembered cells for planning but requires the next cell in the current FOV and an enabled slot. Shrinking sight cannot turn historical terrain into an actionable destination.
 
-[StepActions](../bridge/java/StepActions.java) uses only the public observation. The fixed nine slots are WAIT, NW, N, NE, W, E, SW, S, SE. Directions carry the adjacent destination in spawn-relative coordinates. A visible ordinary closed door gets OPEN_DOOR. Every other direction gets MOVE. Missing and remembered-only neighbors always have a false mask. Root, visible occupants, items, containers, plants and nonwalkable terrain (including stairs, known active traps and locks) also disable movement.
+[StepActions](../bridge/java/StepActions.java) uses only the public observation. The first nine slots are WAIT, NW, N, NE, W, E, SW, S, SE. Directions carry the adjacent destination in spawn-relative coordinates. A visible ordinary closed door gets OPEN_DOOR. Every other direction gets MOVE. Missing and remembered-only neighbors always have a false mask. Root, visible occupants, items, containers, plants and nonwalkable terrain (including stairs, known active traps and locks) also disable movement.
 
 [Bridge](../bridge/java/Bridge.java) validates the complete enabled tuple. As in scenes/CellSelector.moveFromActions, it calls Hero.handle and then Hero.next for a move. It interrupts a different routed action before submission. A dispatched step ends with applied at the requested cell, blocked otherwise, or terminal on death. Use elapsed_ticks for actual cost. Unexpected prompts stop the worker. Automatic search, door changes, terrain effects and enemies remain under game control.
+
+### Ordinary melee
+
+```json
+{"id":"ATTACK","params":{"entity":"r7_0","cell":[3,4]}}
+```
+
+One extra slot per current hostile follows movement slots, in observation order. Copy the exact advertised tuple for this revision. Eligibility requires a current visible adjacent rat or sewer snake and no displayed player Charm. Root alone allows adjacent melee. No speculative reach, attackDelay, damage or accuracy calls. Unsupported enemy types and distant enemies are masked. Java checks the entire tuple, current occupant, sight and adjacency, and requires Hero.handle to route HeroAction.Attack for that same target before Hero.next. Bad targets cost no turn.
+
+Hero.actAttack triggers sprite.attack. Hero.onAttackComplete calls Char.attack, dispels invisibility and spends the engine attack delay. Actor.process schedules subsequent turns including enemy responses. Mob.destroy awards eligible XP. A nonterminal attack reply has `outcome="applied"` for a submitted attempt including a miss. `defeated=true` requires the exact localized public hero defeat message for the selected enemy (actors/Char.java:562–578, utils/GLog.java). No other log content crosses the bridge. Disappearance alone proves nothing. A steady bar may mean a miss, mitigation or damage inside the same band.
 
 ## Ready phase
 
@@ -29,7 +39,7 @@ Route normal cell inputs through `scenes/GameScene.java:1612,1820–1825` → `H
 | `MOVE` | cell | Adjacent in eight directions, publicly traversable, no known blocking occupant or root, ordinary step route | Attempt one step, process terrain. May prompt for hazard, be interrupted or blocked. H:1025–1041, levels/Level.occupyCell. |
 | `WAIT` | none | Ordinary controllable turn | `Hero.rest(false)` spends one constant rest tick. New effects or death may follow. No continuous rest. H:209,1516–1533. |
 | `SEARCH` | none | Alive with intentional search available | `Hero.search(true)` pays search costs even on no discovery. H:2502–2639. |
-| `ATTACK` | entity | Visible attackable target in publicly supported weapon reach, no displayed charm restriction | Resolve one attack request, possibly miss or fail if unreachable. Natural Preparation applies. H:762–789,1469–1509,2366–2381. |
+| `ATTACK` | entity, cell | Visible attackable target in publicly supported weapon reach, no displayed charm restriction | Resolve one attack request, possibly miss or fail if unreachable. Natural Preparation applies. H:762–789,1469–1509,2366–2381. |
 | `INTERACT` | entity | Visible NPC, ally or object advertising interaction within public reach | Use normal interaction, including conversation or swap. May decline or open a choice. H:1043–1065. |
 | `OPEN_DOOR` | cell | Adjacent ordinary closed door, normal step available | Enter and open through `levels/Level.java:1223,1266` and `levels/features/Door.enter`. Movement failure can prevent entry. |
 | `UNLOCK` | cell | Adjacent visible locked door or exit, matching publicly held key or applicable special-door rule | Request unlock. Game handles key use or refusal. H:1259–1319 checks iron, crystal, worn and hero-locked cases. Never inspect an undisclosed curse. |

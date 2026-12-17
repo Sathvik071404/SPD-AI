@@ -73,7 +73,8 @@ public final class VisionTest {
             }
             JSONObject obs = new JSONObject().put("branch", Dungeon.branch).put("elapsed_ticks", 0)
                     .put("vision", vision.json()).put("player", new JSONObject().put("floor", depth)
-                    .put("rooted", hero.rooted).put("cell", FloorView.cell(hero.pos, hero.pos, level.width())));
+                    .put("rooted", hero.rooted).put("charmed", false)
+                    .put("cell", FloorView.cell(hero.pos, hero.pos, level.width())));
             new FloorView(hero.pos).append(obs, level, visible, hero.mindVisionEnemies);
             JSONObject snapshot = StepActions.append(new JSONObject().put("phase", "ready").put("observation", obs));
             System.out.println(snapshot);

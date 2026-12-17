@@ -45,6 +45,19 @@ final class StepActions {
                         && !occupied.contains(target));
             }
         }
+        // Preserve WAIT and the eight movement slots. Append one choice per public hostile.
+        for (Object value : obs.getJSONArray("entities")) {
+            JSONObject enemy = (JSONObject) value;
+            if (!"enemy".equals(enemy.optString("kind"))) continue;
+            Cell target = Cell.of(enemy);
+            int distance = Math.max(Math.abs(here.x - target.x), Math.abs(here.y - target.y));
+            JSONObject params = new JSONObject().put("entity", enemy.getString("handle"))
+                    .put("cell", enemy.getJSONArray("cell"));
+            actions.put(new JSONObject().put("id", "ATTACK").put("params", params));
+            String type = enemy.getString("type");
+            mask.put(distance == 1 && visible.containsKey(target) && !player.getBoolean("charmed")
+                    && (type.equals("rat") || type.equals("snake")));
+        }
         return snapshot.put("candidates", actions).put("mask", mask);
     }
 
