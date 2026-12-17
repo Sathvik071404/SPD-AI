@@ -30,7 +30,7 @@ Official Java desktop game and Windows adapter, UTF-8 JSON lines and Python 3.14
 
 ## Current architecture
 
-Windows child JVM with a dedicated profile, game-thread input and public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` (WAIT, MOVE, OPEN_DOOR, ATTACK, PICK_UP) and `get_game_status`. Java runs the real release game through LWJGL3 with its window hidden by default. Opt-in bridge.combat delegates exploration to Explorer and selects melee, approach, repositioning, a bounded wait or retreat only on fresh sightings. The scripted Python explorer searches known cells for doors and the edge of explored terrain, checks the public mask and sends one step at a time. Future Python work includes progression and a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No training environment or model exists.
+Windows child JVM with a dedicated profile, game-thread input and public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` (WAIT, MOVE, OPEN_DOOR, ATTACK, PICK_UP, EQUIP, UNEQUIP, IDENTIFY) and `get_game_status`. Java runs the real release game through LWJGL3 with its window hidden by default. Opt-in bridge.combat delegates exploration to Explorer and selects melee, approach, repositioning, a bounded wait or retreat only on fresh sightings. The scripted Python explorer searches known cells for doors and the edge of explored terrain, checks the public mask and sends one step at a time. Future Python work includes progression and a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No training environment or model exists.
 
 ## Fixed Rogue build
 
@@ -122,9 +122,15 @@ Final Windows Python 3.14 validation passed 21 unit and 7 integration tests. The
 
 Added bridge/java/InventoryView.java, bridge/survival.py, tests/live_survival.py and docs/SURVIVAL.md. Updated Java Bridge, FloorView, StepActions, Python memory and combat, FloorViewTest, live_bridge, README, both interface specs and this handover. Ran both suites (21 unit, 8 live passed), bridge.demo, and reran live_projection after adding trap, capacity and stacked heap tests. The live collection regression verified scroll of RAIDO from 0 to 1. In bridge.survival --show --max-actions 48 the Rogue defeated three enemies, collected a scroll of identify at tick 25 and KAUNAN at 35 (+1 each), then reached the action limit.
 
+### Phase 5B · Equipment and identification
+
+Added bridge/java/ItemActions.java, bridge/strategy.py, tests/java/InventoryTest.java and tests/test_strategy.py. Updated Bridge, InventoryView, StepActions, WindowsGame, survival.py, VisionTest, live_survival, README, action and adapter specs, SURVIVAL.md and AGENTS.md. The official mixed desktop UI in the disposable profile uses WndBag for scroll targets. Strategy assigns comparative utility to gear. No gold valuation or hidden rolls.
+
+Ran 23 unit tests, live_projection.py and live_survival.py via the discovery commands below. All passed including paired private upgrades and curses, pickup of a second ration, expired handles, and real dagger and cloth armor removal and controller re-equipping over four ticks. A GameClient probe confirmed displayed ranges 1–8 and 0–2. Natural ring equip and targeted scroll execution have not yet been witnessed. A separate WAIT-only probe saw hungry at tick 300 and starving at 450.
+
 ## Current work
 
-Phase 5A verified. Next implement public gear evaluation and safe equipment actions.
+Phase 5B verified for starter gear. Next implement resource conservation and consumption.
 
 ## Pending work
 
@@ -139,7 +145,7 @@ Version pinning keeps source references reproducible. A separate launcher should
 - Memory lasts for a client session. No real stair traversal or saved-run reload yet. Official generated Halls fixtures test entrance decisions only. Boss phase changes are source-reviewed. No full Halls playthrough or torch-use action was tested. The tests separately exercise the actual Light buff. Remote vision is conservatively filtered. Java still scans floor-sized arrays.
 
 - Rats and snakes only. The controller can take heavy damage against snakes. No surprise-attack routing. Public HP deltas are net turn changes. Unchanged health bands cannot distinguish a miss from mitigation. Limits and unsupported prompts stop the demo. Natural layouts can vary, and the live combat test allows four disposable runs.
-- Floor 1 supports WAIT, ordinary steps, doors, loose pickup and limited adjacent melee. Other enemies, ranged attacks, bosses and Rogue abilities are unsupported. Objects, stairs and secret passages can block routes. A frontier stop does not mean the floor is cleared. Custom seeds require victory on release builds and are disabled in this bridge. JDK 25 printed LWJGL JNI warnings. Prefer the tested Microsoft JDK 17.
+- Floor 1 supports WAIT, ordinary steps, doors, loose pickup, basic gear handling and limited adjacent melee. Other enemies, ranged attacks, bosses and Rogue abilities are unsupported. Objects, stairs and secret passages can block routes. A frontier stop does not mean the floor is cleared. Custom seeds require victory on release builds and are disabled in this bridge. JDK 25 printed LWJGL JNI warnings. Prefer the tested Microsoft JDK 17.
 - Source and screenshot details are static evidence. Confirm cloak billing, overlapping recharge, decoy self-targeting and timing in a Windows run. Cached Rations minimum depths compute to 2/4/6 despite the comment saying 2/4/7.
 - No tested ML dependency set, action capacity, training schedule, reward calibration or benchmark. Keep original repository and upstream licensing separate when planning distribution.
 
@@ -195,7 +201,7 @@ Keep the normal game closed during live tests. The suite compares SHA-256 and la
 ## Next steps
 
 1. Re-run both suites and preserve the stop-on-sight and combat commands as separate regressions.
-2. Project public equipment details and demonstrate changing gear without injecting items.
+2. Validate the targeted scroll dialog and ring handling when suitable natural drops appear.
 3. Implement conservative food and healing decisions. Verify real consumption and continued play.
 4. Cover stairs, equipment, Rogue abilities, end states and fixed progression. Freeze acquisition order and interface versions before Gymnasium or training work.
 

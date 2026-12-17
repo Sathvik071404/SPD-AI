@@ -79,6 +79,7 @@ abstract class WindowsGame extends ShatteredPixelDungeon {
             if (!actual.equals(profile.resolve(file))) throw new IllegalStateException("Unsafe profile");
         }
         SPDSettings.intro(false);
+        SPDSettings.interfaceSize(1); // Use the official bag dialog for targeted scrolls.
         SPDSettings.music(false);
         SPDSettings.soundFx(false);
         super.create();

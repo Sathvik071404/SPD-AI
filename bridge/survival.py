@@ -1,6 +1,7 @@
 """Explore, fight and collect public loot with a Rogue. Run python -m bridge.survival --show."""
 
 from .combat import CombatController, distance, main
+from .strategy import equipment_options
 
 
 class SurvivalController:
@@ -15,8 +16,12 @@ class SurvivalController:
         if any(e["kind"] == "enemy" for e in obs["entities"]):
             return fallback
 
-        for action, enabled in zip(data["candidates"], data["mask"], strict=True):
-            if enabled and action["id"] == "PICK_UP":
+        enabled = [a for a, ok in zip(data["candidates"], data["mask"], strict=True) if ok]
+        best = max(equipment_options(obs, enabled), key=lambda o: o.priority, default=None)
+        if best:
+            return best.action, best.reason
+        for action in enabled:
+            if action["id"] == "PICK_UP":
                 return action, "collect"
 
         here = tuple(obs["player"]["cell"])

@@ -10,6 +10,10 @@ import com.watabou.utils.Signal;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.*;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndResurrect;
 import org.json.JSONArray;
@@ -31,6 +35,8 @@ public final class Bridge extends WindowsGame {
     private final java.util.Map<FloorKey, FloorView> floors = new java.util.HashMap<>();
     private int destination = -1;
     private JSONObject pickup;
+    private Item changed;
+    private String change;
     private Signal.Listener<String> defeatListener;
     private volatile boolean defeated;
     private boolean advancing;
@@ -117,6 +123,16 @@ public final class Bridge extends WindowsGame {
             String outcome = destination < 0 || hero.pos == destination ? "applied" : "blocked";
             destination = -1;
             JSONObject result = new JSONObject(snapshot.toString());
+            if (changed != null) {
+                boolean success = switch (change) {
+                    case "EQUIP" -> changed.isEquipped(hero);
+                    case "UNEQUIP" -> !changed.isEquipped(hero) && hero.belongings.backpack.contains(changed);
+                    case "IDENTIFY" -> changed.isIdentified();
+                    default -> false;
+                };
+                if (!success) outcome = "blocked";
+                changed = null;
+            }
             if (pickup != null) {
                 int delta = InventoryView.total(snapshot.getJSONObject("observation").getJSONObject("inventory"), pickup)
                         - InventoryView.total(previous.getJSONObject("observation").getJSONObject("inventory"), pickup);
@@ -178,6 +194,10 @@ public final class Bridge extends WindowsGame {
             return;
         }
         advancing = true;
+        if (action.getJSONObject("params").has("item")) {
+            inventoryAction(hero, action);
+            return;
+        }
         if (action.getString("id").equals("WAIT")) {
             hero.rest(false);
             return;
@@ -198,6 +218,30 @@ public final class Bridge extends WindowsGame {
             hero.next();
         } else {
             hero.interrupt();
+        }
+    }
+
+    private void inventoryAction(Hero hero, JSONObject action) {
+        JSONObject params = action.getJSONObject("params");
+        Item item = InventoryView.resolve(hero, params.getString("item"), revision);
+        change = action.getString("id");
+        changed = item;
+        switch (change) {
+            case "EQUIP" -> item.execute(hero, EquipableItem.AC_EQUIP);
+            case "UNEQUIP" -> item.execute(hero, EquipableItem.AC_UNEQUIP);
+            case "IDENTIFY" -> {
+                changed = InventoryView.resolve(hero, params.getString("target"), revision);
+                item.execute(hero, Scroll.AC_READ);
+                if (!(WndBag.INSTANCE instanceof WndBag bag) || bag.getSelector() == null
+                        || !bag.getSelector().itemSelectable(changed)) {
+                    reject("unsupported_prompt");
+                    return;
+                }
+                var selector = bag.getSelector();
+                bag.hide();
+                selector.onSelect(changed);
+            }
+            default -> throw new IllegalStateException();
         }
     }
 

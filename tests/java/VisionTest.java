@@ -58,6 +58,7 @@ public final class VisionTest {
                 System.getProperty("user.home") + "/");
         GamesInProgress.selectedClass = HeroClass.ROGUE;
         Dungeon.init();
+        InventoryTest.check();
         for (int depth = 21; depth <= 26; depth++) {
             Dungeon.depth = depth;
             Level level = Dungeon.level = Dungeon.newLevel();

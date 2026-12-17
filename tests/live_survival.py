@@ -12,6 +12,29 @@ class SurvivalTest(unittest.TestCase):
         original = fingerprint()
         self.addCleanup(lambda: self.assertEqual(original, fingerprint()))
 
+    def test_equipment(self):
+        with GameClient(local_only=True) as game:
+            data = game.reset_game()
+            start = data["observation"]
+            for slot, stat, bounds in (("weapon", "damage", [1, 8]), ("armor", "absorption", [0, 2])):
+                item = next(i for i in data["observation"]["inventory"]["items"] if i["slot"] == slot)
+                self.assertEqual(item[stat], bounds)
+                self.assertEqual(item["strength"], 10)
+                self.assertIs(item["known_curse"], False)
+                params = {"item": item["handle"]}
+                data = game.perform_action({"id": "UNEQUIP", "params": params})
+                self.assertIsNone(data["observation"]["player"][slot])
+                with self.assertRaises(BridgeError) as error:
+                    game.perform_action({"id": "EQUIP", "params": params})
+                self.assertEqual(error.exception.code, "invalid_action")
+                self.assertEqual(game.get_observation()["observation"], data["observation"])
+                action, mode = SurvivalController().choose(data, game.memory.current)
+                self.assertEqual(mode, "improve_" + slot)
+                data = game.perform_action(action)
+                self.assertEqual(data["observation"]["player"][slot], start["player"][slot])
+            self.assertEqual(data["observation"]["inventory"]["free_slots"], start["inventory"]["free_slots"])
+            self.assertEqual(data["observation"]["elapsed_ticks"], 4)
+
     def test_collect(self):
         for _ in range(4):
             with GameClient(local_only=True) as game:

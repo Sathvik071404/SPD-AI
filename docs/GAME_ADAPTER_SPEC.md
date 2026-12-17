@@ -1,6 +1,6 @@
 # Windows game adapter · proposed protocol v1
 
-**Phase 5 scope** — The [Java bridge](../bridge/java/Bridge.java) supports one real, unseeded Rogue reset per JVM, player and public floor observations, WAIT, MOVE, OPEN_DOOR, adjacent ATTACK, PICK_UP and status. Remaining fields, actions and error cases below describe the intended full protocol. All game references use the [4.0.3 source pin and package root](ROGUE_MECHANICS_SPEC.md). The desktop package lives under `desktop/src/main/java/com/shatteredpixel/shatteredpixeldungeon/desktop`. Java owns the game rules. Python can ask for a player decision and submit one player input at a time.
+**Phase 5 scope** — The [Java bridge](../bridge/java/Bridge.java) supports one real, unseeded Rogue reset per JVM, player and public floor observations, WAIT, MOVE, OPEN_DOOR, adjacent ATTACK, PICK_UP, EQUIP, UNEQUIP, IDENTIFY and status. Remaining fields, actions and error cases below describe the intended full protocol. All game references use the [4.0.3 source pin and package root](ROGUE_MECHANICS_SPEC.md). The desktop package lives under `desktop/src/main/java/com/shatteredpixel/shatteredpixeldungeon/desktop`. Java owns the game rules. Python can ask for a player decision and submit one player input at a time.
 
 ## Run the Windows demonstration
 

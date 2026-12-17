@@ -20,7 +20,7 @@ py -3.14 -m venv .venv
 
 [Combat mode](bridge/combat.py) takes one decision at a time. It explores, approaches, holds, attacks or retreats, then resumes exploration once no hostile remains visible. Watch the HP, XP, visible health bands and confirmed defeats in PowerShell. The default budget is 80 actions, including waits and attacks. See the [30-turn live run](docs/PHASE4_RUN.md). Dungeon layouts and outcomes vary.
 
-Ordinary melee is enabled for marsupial rats and sewer snakes. The controller stops on unsupported enemies, an unsupported prompt, a blocked turn, no safe route, exhausted limits or game end. It can still take damage or die. There is no equipment management, cloak use or training.
+Ordinary melee is enabled for marsupial rats and sewer snakes. The controller stops on unsupported enemies, an unsupported prompt, a blocked turn, no safe route, exhausted limits or game end. It can still take damage or die. Use survival mode for equipment decisions. Cloak use and training remain pending.
 
 ## Watch exploration only
 
@@ -36,7 +36,7 @@ The explorer stops when an enemy appears, a step is blocked, no suitable route r
 
 To repeat the original one-turn test instead, run `.\.venv\Scripts\python.exe -B -m bridge.demo --show`. It checks two identical reads followed by a single WAIT.
 
-Only a copy of the earned badge file enters the worker. No save slot or game binary is edited in the original installation. The game currently accepts WAIT, MOVE, OPEN_DOOR, ATTACK and PICK_UP. No model has been trained.
+Only a copy of the earned badge file enters the worker. No save slot or game binary is edited in the original installation. The game currently accepts WAIT, MOVE, OPEN_DOOR, ATTACK, PICK_UP, EQUIP, UNEQUIP and IDENTIFY. No model has been trained.
 
 ## Run tests
 

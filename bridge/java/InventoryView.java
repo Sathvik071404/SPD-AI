@@ -10,6 +10,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.keys.Key;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.Spell;
 import com.shatteredpixel.shatteredpixeldungeon.items.stones.Runestone;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
@@ -42,8 +43,35 @@ final class InventoryView {
     }
 
     static JSONObject describe(Item item) {
-        return new JSONObject().put("label", item.name()).put("category", category(item))
+        JSONObject result = new JSONObject().put("label", item.name()).put("category", category(item))
                 .put("count", item.quantity()).put("identified", item.isIdentified());
+        if (item instanceof ScrollOfIdentify && item.isIdentified()) result.put("use", "identify");
+        boolean known = item.levelKnown;
+        if (item instanceof MeleeWeapon w) {
+            result.put("tier", w.tier).put("strength", known ? w.STRReq() : w.STRReq(0))
+                    .put("damage", new JSONArray().put(known ? w.augment.damageFactor(w.min()) : w.min(0))
+                            .put(known ? w.augment.damageFactor(w.max()) : w.max(0)));
+        } else if (item instanceof Armor a) {
+            result.put("tier", a.tier).put("strength", known ? a.STRReq() : a.STRReq(0))
+                    .put("absorption", new JSONArray().put(known ? a.DRMin() : a.DRMin(0))
+                            .put(known ? a.DRMax() : a.DRMax(0)));
+        } else if (item instanceof Ring ring) {
+            result.put("identity_known", ring.isKnown());
+            if (ring.isIdentified()) result.put("effect", ring.info());
+        } else return result;
+        if (item.cursedKnown) {
+            result.put("known_curse", item.visiblyCursed()
+                    || (item instanceof MeleeWeapon w && w.hasCurseEnchant())
+                    || (item instanceof Armor a && a.hasCurseGlyph()));
+        } else result.put("known_curse", JSONObject.NULL);
+        return result.put("known_level", known ? item.visiblyUpgraded() : JSONObject.NULL);
+    }
+
+    static Item resolve(Hero hero, String handle, int revision) {
+        // Only called after an exact enabled candidate and revision match.
+        int index = Integer.parseInt(handle.substring(handle.indexOf('_') + 1));
+        if (!handle.equals("i" + revision + "_" + index)) throw new IllegalArgumentException();
+        return hero.belongings.getAllItems(Item.class).get(index);
     }
 
     static JSONObject read(Hero hero, int revision) {

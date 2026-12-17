@@ -75,6 +75,9 @@ final class StepActions {
                     && !tile.has("container") && (here.equals(target) || (!player.getBoolean("rooted")
                     && Math.max(Math.abs(here.x - target.x), Math.abs(here.y - target.y)) == 1)));
         }
+        if (obs.has("inventory")) {
+            ItemActions.append(obs.getJSONObject("inventory"), player, threatened, actions, mask);
+        }
         return snapshot.put("candidates", actions).put("mask", mask);
     }
 

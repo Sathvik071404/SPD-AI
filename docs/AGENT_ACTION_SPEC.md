@@ -1,6 +1,6 @@
 # Agent actions and masking · proposed v1
 
-Applies only to the [Windows bridge](GAME_ADAPTER_SPEC.md) and [fixed build](../config/rogue_build.json). Phase 5 implements WAIT, MOVE, OPEN_DOOR, ATTACK and PICK_UP. See [survival](SURVIVAL.md) for the implemented subset. Other rows are future requirements and are rejected by the current adapter. References use the [mechanics source root](ROGUE_MECHANICS_SPEC.md). H means `actors/hero/Hero.java`.
+Applies only to the [Windows bridge](GAME_ADAPTER_SPEC.md) and [fixed build](../config/rogue_build.json). Phase 5 implements WAIT, MOVE, OPEN_DOOR, ATTACK, PICK_UP, EQUIP, UNEQUIP and IDENTIFY. See [survival](SURVIVAL.md) for the implemented subset. Other rows are future requirements and are rejected by the current adapter. References use the [mechanics source root](ROGUE_MECHANICS_SPEC.md). H means `actors/hero/Hero.java`.
 
 ## One input per decision
 
@@ -51,6 +51,7 @@ Route normal cell inputs through `scenes/GameScene.java:1612,1820–1825` → `H
 | `DESCEND` | cell | Shown downward transition under the hero or adjacent with no visible enemies, no known lock, root, plant or route exclusion | Approach if necessary and request transition. May prompt, refuse or load a level. H:1440–1467,2003–2009. |
 | `ASCEND` | cell | Same conditions for displayed upward transition | Request return or surface choice. Surface restrictions or confirmation can prevent travel. `levels/SewerLevel.activateTransition`. |
 | `USE_ITEM` | item, verb | Accessible item and displayed allowed verb for food, drink, read, throw, zap, cast, activate, drop, Amulet end or other audited use | Invoke visible item action. Time, consumption, selection and refusal depend on item. `items/Item.java:110–183`, `windows/WndUseItem.java:56`. Exclude dedicated actions below. |
+| `IDENTIFY` | item, target | Known scroll of identify and an unidentified supported bag or equipped target | Read and select the target via WndBag. See [survival](SURVIVAL.md). |
 | `EQUIP` | item | Accessible unequipped item with equip action and no known blocking replacement | Equip or open slot choice. A curse or slot rule may prevent it. `items/EquipableItem.java:49–94`. |
 | `UNEQUIP` | item | Worn item with unequip action and no known effective curse lock | Remove, refuse or drop to floor if collection fails. `items/EquipableItem.java:124–151`. |
 | `CLOAK_ON` | none | Equipped inactive Cloak of Shadows, displayed positive charge, permitted stealth action, no known curse or Magic Immune | Start stealth and spend 1. Recheck actual buff and charges after processing. Failure leaves stealth off. `items/artifacts/CloakOfShadows.java:69–102`. |
