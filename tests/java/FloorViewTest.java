@@ -3,6 +3,7 @@ package spdai;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Files;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.items.Torch;
 import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.levels.SewerLevel;
@@ -16,7 +17,7 @@ import org.json.JSONObject;
 public final class FloorViewTest {
     private static JSONObject read(FloorView view, SewerLevel level) {
         JSONObject result = new JSONObject();
-        view.append(result, level, 24, List.of());
+        view.append(result, level, level.heroFOV, List.of());
         result.put("player", new JSONObject().put("cell", FloorView.cell(24, 24, 7)).put("rooted", false));
         JSONObject decision = StepActions.append(new JSONObject().put("observation", result));
         result.put("mask", decision.getJSONArray("mask")).put("candidates", decision.getJSONArray("candidates"));
@@ -40,7 +41,7 @@ public final class FloorViewTest {
         level.map[25] = EMPTY;
         level.map[26] = DOOR;
 
-        FloorView view = new FloorView();
+        FloorView view = new FloorView(24);
         JSONObject before = read(view, level);
         assert before.getJSONArray("cells").length() == 4;
         assert before.getJSONArray("mask").toString().equals("[true,false,false,false,false,true,false,false,false]");
@@ -79,8 +80,11 @@ public final class FloorViewTest {
         heap.hidden = false;
         JSONObject tile = read(view, level).getJSONArray("cells").getJSONObject(2);
         assert tile.has("trap") && tile.has("item");
+        heap.items.addFirst(new Torch());
+        assert read(view, level).getJSONArray("cells").getJSONObject(2).getString("item_kind").equals("torch");
         heap.type = Heap.Type.CHEST;
         JSONObject chest = read(view, level);
+        assert !chest.getJSONArray("cells").getJSONObject(2).has("item_kind");
         heap.items.addFirst(new Gold(42));
         assert chest.similar(read(view, level));
         level.heroFOV[25] = false;

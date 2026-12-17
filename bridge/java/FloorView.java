@@ -3,6 +3,7 @@ package spdai;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char.Alignment;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.*;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.Torch;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import static com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.*;
 
@@ -12,8 +13,12 @@ import java.util.TreeMap;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** One floor per worker. Retain only terrain the player has actually seen. */
+/** Stable origin for each branch and depth in this worker. */
 final class FloorView {
+    final int origin;
+
+    FloorView(int origin) { this.origin = origin; }
+
     private final Map<Integer, String> memory = new TreeMap<>();
 
     static JSONArray cell(int pos, int origin, int width) {
@@ -57,16 +62,16 @@ final class FloorView {
         };
     }
 
-    void append(JSONObject observation, Level level, int origin, Collection<Mob> sensed) {
+    void append(JSONObject observation, Level level, boolean[] local, Collection<Mob> sensed) {
         Map<Integer, Mob> occupants = new TreeMap<>();
         for (Mob mob : level.mobs) {
-            if (level.heroFOV[mob.pos] && mob.invisible <= 0 && !sensed.contains(mob)
+            if (local[mob.pos] && mob.invisible <= 0 && !sensed.contains(mob)
                     && mob.sprite != null && mob.sprite.visible && mob.isAlive()) {
                 occupants.put(mob.pos, mob);
             }
         }
         for (int i = 0; i < level.length(); i++) {
-            if (!level.heroFOV[i] || !level.discoverable[i]) continue;
+            if (!local[i]) continue;
             var trap = level.traps.get(i);
             memory.put(i, terrain(level.map[i], trap != null && trap.visible));
         }
@@ -75,7 +80,7 @@ final class FloorView {
         for (var entry : memory.entrySet()) {
             int i = entry.getKey();
             String terrain = entry.getValue();
-            boolean visible = level.heroFOV[i] && level.discoverable[i];
+            boolean visible = local[i];
             JSONArray position = cell(i, origin, level.width());
             JSONObject tile = new JSONObject().put("cell", position).put("visible", visible)
                     .put("terrain", terrain).put("walkable", walkable(terrain));
@@ -89,6 +94,7 @@ final class FloorView {
             if (heap != null && heap.seen && !heap.hidden && heap.peek() != null) {
                 boolean loose = heap.type == Heap.Type.HEAP || heap.type == Heap.Type.FOR_SALE;
                 tile.put(loose ? "item" : "container", heap.title());
+                if (loose && heap.peek() instanceof Torch) tile.put("item_kind", "torch");
             }
             Mob mob = occupants.get(i);
             if (mob == null) continue;

@@ -88,9 +88,13 @@ Added bridge/explore.py and tests/test_explore.py. Updated tests/live_bridge.py,
 
 Final rerun on Windows Python 3.14 used the commands below plus `-m bridge.explore --max-steps 1`. The limit stopped after one move, WAIT advanced exactly one tick, all ten unit tests and six integration tests passed. The final exploration regression stopped on sight after two steps (81 to 123 known cells). Package and personal profile hashes and modification times matched.
 
+### Phase 3.5 · Variable visibility
+
+Added bridge/java/Vision.java, tests/java/VisionTest.java and [vision notes](docs/VISION_AND_MEMORY.md). Updated Bridge.java, FloorView.java, demo.py, FloorViewTest.java, live_projection.py, live_bridge.py and this handover. The demo and both suites below passed (10 unit and 6 integration tests). Real floor 1 reported sight 8, sense 1, no active vision effects and zero torches. The explorer moved 16 steps, 64 to 136 known cells. A separate test JVM generated depths 21–26 using the release classes and compared entrance FOVs. Recorded distances were 5, 4, 2, 2, 4, 4. No gameplay progression to those depths is claimed.
+
 ## Current work
 
-Phase 3A through 3C are playable on Windows. The next proposed demonstration is a real enemy encounter, a legal melee attack and continued exploration once safe.
+Phase 3.5 visibility is live. Next separate persistent Python memory from the local view and verify navigation across floor sizes before combat.
 
 ## Pending work
 
@@ -153,7 +157,7 @@ Keep the normal game closed during live tests. The suite compares SHA-256 and la
 
 ## Next steps
 
-1. Re-run both suites and watch bridge.explore --show. Keep the exploration-only stop behavior available for regression tests.
+1. Finish sparse per-run, per-floor memory and variable-vision planner tests, then re-run both suites and watch bridge.explore --show.
 2. Inspect Hero.handle, attack resolution and the Windows UI for public enemy targeting and health. Add a revision-bound ATTACK for a visible adjacent hostile with paired mask tests.
 3. On a real Rogue run, demonstrate a combat decision, verify damage or a miss, then resume exploration when safe. Stop on unsupported prompts or terminal state.
 4. Cover pickups, stairs, equipment, Rogue abilities, end states and fixed progression. Freeze acquisition order and interface versions before Gymnasium or training work.

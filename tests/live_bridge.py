@@ -35,7 +35,10 @@ class LiveBridgeTest(unittest.TestCase):
             self.assertEqual(initial["candidates"][0], WAIT)
             self.assertIs(initial["mask"][0], True)
             obs = initial["observation"]
-            self.assertEqual(set(obs), {"elapsed_ticks", "player", "rogue", "cells", "entities"})
+            self.assertEqual(set(obs), {"elapsed_ticks", "player", "rogue", "cells", "entities", "vision", "branch"})
+            self.assertEqual(obs["branch"], 0)
+            self.assertEqual(obs["vision"], {"view_distance": 8, "sense_distance": 1,
+                                             "effects": {}, "torch_count": 0})
             cells = {tuple(t["cell"]): t for t in obs["cells"]}
             self.assertEqual(len(cells), len(obs["cells"]))
             self.assertEqual(cells[0, 0]["terrain"], "stairs_up")

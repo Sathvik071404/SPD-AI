@@ -9,7 +9,7 @@ from .client import GAME, BridgeError, GameClient
 
 def summary(data):
     obs = data["observation"]
-    return json.dumps({k: obs[k] for k in ("player", "rogue", "elapsed_ticks")}
+    return json.dumps({k: obs[k] for k in ("player", "rogue", "elapsed_ticks", "vision")}
                       | {"known_cells": len(obs["cells"]), "entities": obs["entities"]})
 
 

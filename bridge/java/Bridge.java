@@ -22,7 +22,8 @@ public final class Bridge extends WindowsGame {
     private String episode;
     private int revision;
     private int origin;
-    private final FloorView floor = new FloorView();
+    private record FloorKey(int depth, int branch) {}
+    private final java.util.Map<FloorKey, FloorView> floors = new java.util.HashMap<>();
     private int destination = -1;
     private boolean advancing;
     private boolean lost;
@@ -96,8 +97,7 @@ public final class Bridge extends WindowsGame {
         // fixTime transfers whole ticks from the actor clock to Statistics.duration.
         float tick = Statistics.duration + Actor.now();
         if (advancing) {
-            if (snapshot == null) origin = hero.pos;
-            else revision++;
+            if (snapshot != null) revision++;
             lastTick = tick;
             snapshot = observe(hero, tick);
             String outcome = destination < 0 || hero.pos == destination ? "applied" : "blocked";
@@ -165,6 +165,9 @@ public final class Bridge extends WindowsGame {
     }
 
     private JSONObject observe(Hero hero, float tick) {
+        FloorKey key = new FloorKey(Dungeon.depth, Dungeon.branch);
+        FloorView floor = floors.computeIfAbsent(key, ignored -> new FloorView(hero.pos));
+        origin = floor.origin;
         int width = Dungeon.level.width();
         JSONArray cell = FloorView.cell(hero.pos, origin, width);
         Hunger hunger = hero.buff(Hunger.class);
@@ -181,8 +184,10 @@ public final class Bridge extends WindowsGame {
                     .put("cloak_cap", Integer.parseInt(charge[1]));
         }
         JSONObject observation = new JSONObject().put("player", player).put("rogue", rogue)
-                .put("elapsed_ticks", tick);
-        floor.append(observation, Dungeon.level, origin, hero.mindVisionEnemies);
+                .put("elapsed_ticks", tick).put("branch", Dungeon.branch);
+        Vision vision = Vision.read(hero);
+        observation.put("vision", vision.json());
+        floor.append(observation, Dungeon.level, vision.local(Dungeon.level, hero.pos), hero.mindVisionEnemies);
         return StepActions.append(status().put("observation", observation));
     }
 }
