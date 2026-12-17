@@ -30,7 +30,7 @@ Official Java desktop game and Windows adapter, UTF-8 JSON lines and Python 3.14
 
 ## Current architecture
 
-Windows child JVM with a dedicated profile, game-thread input and public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` (WAIT, MOVE, OPEN_DOOR, ATTACK, PICK_UP, EQUIP, UNEQUIP, IDENTIFY) and `get_game_status`. Java runs the real release game through LWJGL3 with its window hidden by default. Opt-in bridge.combat delegates exploration to Explorer and selects melee, approach, repositioning, a bounded wait or retreat only on fresh sightings. The scripted Python explorer searches known cells for doors and the edge of explored terrain, checks the public mask and sends one step at a time. Future Python work includes progression and a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No training environment or model exists.
+Windows child JVM with a dedicated profile, game-thread input and public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` (WAIT, MOVE, OPEN_DOOR, ATTACK, PICK_UP, EQUIP, UNEQUIP, IDENTIFY, USE_ITEM) and `get_game_status`. Java runs the real release game through LWJGL3 with its window hidden by default. Opt-in bridge.survival adds loot routing, public gear evaluation and conservative supply use. Opt-in bridge.combat delegates exploration to Explorer and selects melee, approach, repositioning, a bounded wait or retreat only on fresh sightings. The scripted Python explorer searches known cells for doors and the edge of explored terrain, checks the public mask and sends one step at a time. Future Python work includes progression and a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No training environment or model exists.
 
 ## Fixed Rogue build
 
@@ -56,6 +56,7 @@ Windows child JVM with a dedicated profile, game-thread input and public snapsho
 - [FloorView.java](bridge/java/FloorView.java) projects local sight using [Vision.java](bridge/java/Vision.java). Java sends only current cells with a stable origin per depth and branch. [Projection tests](tests/live_projection.py) run [paired states](tests/java/FloorViewTest.java) and [generated floors](tests/java/VisionTest.java) against official classes.
 - [Spatial memory](bridge/memory.py) stores per-episode terrain and separate sightings. [Memory tests](tests/test_memory.py) cover variable vision, revisits, stale sightings and large maps. Read [vision and memory](docs/VISION_AND_MEMORY.md) before extending navigation.
 - [StepActions.java](bridge/java/StepActions.java) derives nine base slots and additional public combat and item choices. [CombatView.java](bridge/java/CombatView.java) projects public combat information. [Explorer](bridge/explore.py) chooses steps and [planner tests](tests/test_explore.py) check routing and stops.
+- [SurvivalController](bridge/survival.py) proposes actions with [strategy.py](bridge/strategy.py). [InventoryView](bridge/java/InventoryView.java) and [ItemActions](bridge/java/ItemActions.java) supply public facts and supported item inputs. Read [survival](docs/SURVIVAL.md) and the [selector contract](docs/AI_ARCHITECTURE.md) before extending them.
 - [CombatController](bridge/combat.py) consumes public snapshots and action masks. See [unit tests](tests/test_combat.py), [real combat regression](tests/live_combat.py) and the [30-turn Windows record](docs/PHASE4_RUN.md).
 - [client.py](bridge/client.py) builds and launches a private JVM. [demo.py](bridge/demo.py) runs the one-turn acceptance sequence.
 - [README.md](README.md) gives the Windows quick start. [Bridge guard tests](tests/test_bridge_config.py) and [live integration tests](tests/live_bridge.py) protect this milestone. LICENSE remains unchanged.
@@ -128,9 +129,19 @@ Added bridge/java/ItemActions.java, bridge/strategy.py, tests/java/InventoryTest
 
 Ran 23 unit tests, live_projection.py and live_survival.py via the discovery commands below. All passed including paired private upgrades and curses, pickup of a second ration, expired handles, and real dagger and cloth armor removal and controller re-equipping over four ticks. A GameClient probe confirmed displayed ranges 1–8 and 0–2. Natural ring equip and targeted scroll execution have not yet been witnessed. A separate WAIT-only probe saw hungry at tick 300 and starving at 450.
 
+### Phase 5C · Resource management
+
+Updated bridge/java/{InventoryView,ItemActions,StepActions,Bridge}.java, bridge/{combat,strategy,survival}.py, tests/java/InventoryTest.java, tests/{test_strategy,live_bridge,live_survival}.py, docs/{SURVIVAL,AGENT_ACTION_SPEC,GAME_ADAPTER_SPEC,AI_ARCHITECTURE}.md, README and this handover. Public use tags come from identified supplies. The selector receives public observations and proposed enabled options. Combat, gear and resource choices are scripted. No learned model.
+
+Ran both suites under Windows Python 3.14 (26 unit, 10 integration passed), focused live_projection and GameClient probes with ordinary actions. The live ration regression used WAIT to advance a fresh run. Healthy at hunger tick 300, the controller saved the ration. Starving at 450, it ate once and returned to normal hunger at 453, then explored. Package and personal profile fingerprint checks passed.
+
+Four unseeded combat.play probes with a temporary 95% dew recovery threshold showed dew consumption and a missed pickup when a rat appeared. Updated the adapter to distinguish interrupted approaches from blocked pickups. In five more unseeded probes of up to 110 inputs each under default thresholds, the second saw a crystal key interruption on action 19, picked up dew on 36, drank one drop on 37 (10 to 11 HP), and verified a crystal key pickup on 38. These are examples, not win-rate data. Both gold and key deltas were observed. Used git diff --check, git diff --cached --check, git commit, git push origin spd-ai-windows and git ls-remote for each phase.
+
+Final Phase 5 rerun passed all 26 unit and 10 Windows integration tests after the selector signature change. Live collection verified a magenta potion at [14,-21] from 0 to 1. The separate combat test resumed after a rat and snake at tick 14. The ration regression again resumed exploration at tick 453. A PowerShell Test-Path check found zero broken relative Markdown links.
+
 ## Current work
 
-Phase 5B verified for starter gear. Next implement resource conservation and consumption.
+Phase 5A–5C implemented on floor 1 within the limits below. Next proposed demonstration is autonomous stair descent, retaining supplies and per-floor memory.
 
 ## Pending work
 
@@ -145,7 +156,8 @@ Version pinning keeps source references reproducible. A separate launcher should
 - Memory lasts for a client session. No real stair traversal or saved-run reload yet. Official generated Halls fixtures test entrance decisions only. Boss phase changes are source-reviewed. No full Halls playthrough or torch-use action was tested. The tests separately exercise the actual Light buff. Remote vision is conservatively filtered. Java still scans floor-sized arrays.
 
 - Rats and snakes only. The controller can take heavy damage against snakes. No surprise-attack routing. Public HP deltas are net turn changes. Unchanged health bands cannot distinguish a miss from mitigation. Limits and unsupported prompts stop the demo. Natural layouts can vary, and the live combat test allows four disposable runs.
-- Floor 1 supports WAIT, ordinary steps, doors, loose pickup, basic gear handling and limited adjacent melee. Other enemies, ranged attacks, bosses and Rogue abilities are unsupported. Objects, stairs and secret passages can block routes. A frontier stop does not mean the floor is cleared. Custom seeds require victory on release builds and are disabled in this bridge. JDK 25 printed LWJGL JNI warnings. Prefer the tested Microsoft JDK 17.
+- Natural runs verified starter gear actions, dew and food. Identification targeting, ring changes and drinking known healing/strength potions still lack end-to-end evidence. The Java fixture covers hidden gear, unknown vs known healing and selected masks. Equipment scoring omits speed, special effects and synergies. No chests, shopping or inventory disposal. Full packs conservatively mask possible stack merges.
+- Floor 1 supports WAIT, ordinary steps, doors, loose pickup, basic gear handling, selected consumables and limited adjacent melee. Other enemies, ranged attacks, bosses and Rogue abilities are unsupported. Objects, stairs and secret passages can block routes. A frontier stop does not mean the floor is cleared. Custom seeds require victory on release builds and are disabled in this bridge. JDK 25 printed LWJGL JNI warnings. Prefer the tested Microsoft JDK 17.
 - Source and screenshot details are static evidence. Confirm cloak billing, overlapping recharge, decoy self-targeting and timing in a Windows run. Cached Rations minimum depths compute to 2/4/6 despite the comment saying 2/4/7.
 - No tested ML dependency set, action capacity, training schedule, reward calibration or benchmark. Keep original repository and upstream licensing separate when planning distribution.
 
@@ -201,9 +213,9 @@ Keep the normal game closed during live tests. The suite compares SHA-256 and la
 ## Next steps
 
 1. Re-run both suites and preserve the stop-on-sight and combat commands as separate regressions.
-2. Validate the targeted scroll dialog and ring handling when suitable natural drops appear.
-3. Implement conservative food and healing decisions. Verify real consumption and continued play.
-4. Cover stairs, equipment, Rogue abilities, end states and fixed progression. Freeze acquisition order and interface versions before Gymnasium or training work.
+2. Inspect official Hero transition routing and InterlevelScene. Add revision-bound stair input and verify depth, inventory, masks and memory on a real floor 1 → 2 transition. Keep unsupported enemies and prompts fail-closed.
+3. Exercise targeted identification, ring slots and known potion use with natural drops. Add a regression for each observed path.
+4. Cover more enemies, doors and surprise attacks, ranged options, Rogue abilities, end states and fixed progression. Freeze acquisition order and interface versions before Gymnasium or training work.
 
 ## Agent handover protocol
 

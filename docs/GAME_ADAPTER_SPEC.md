@@ -1,6 +1,6 @@
 # Windows game adapter · proposed protocol v1
 
-**Phase 5 scope** — The [Java bridge](../bridge/java/Bridge.java) supports one real, unseeded Rogue reset per JVM, player and public floor observations, WAIT, MOVE, OPEN_DOOR, adjacent ATTACK, PICK_UP, EQUIP, UNEQUIP, IDENTIFY and status. Remaining fields, actions and error cases below describe the intended full protocol. All game references use the [4.0.3 source pin and package root](ROGUE_MECHANICS_SPEC.md). The desktop package lives under `desktop/src/main/java/com/shatteredpixel/shatteredpixeldungeon/desktop`. Java owns the game rules. Python can ask for a player decision and submit one player input at a time.
+**Phase 5 scope** — The [Java bridge](../bridge/java/Bridge.java) supports one real, unseeded Rogue reset per JVM, player and public floor observations, WAIT, MOVE, OPEN_DOOR, adjacent ATTACK, PICK_UP, EQUIP, UNEQUIP, IDENTIFY, USE_ITEM and status. Remaining fields, actions and error cases below describe the intended full protocol. All game references use the [4.0.3 source pin and package root](ROGUE_MECHANICS_SPEC.md). The desktop package lives under `desktop/src/main/java/com/shatteredpixel/shatteredpixeldungeon/desktop`. Java owns the game rules. Python can ask for a player decision and submit one player input at a time.
 
 ## Run the Windows demonstration
 
@@ -20,6 +20,10 @@ with GameClient() as game:
 ```
 
 The client returns the data object and tracks episode and revision separately. A fresh request reads the last committed public snapshot after checking the game clock. The clock is `Statistics.duration + Actor.now()` because Actor.fixTime moves whole ticks between the two. This diagnostic is separate from the protocol revision. The origin is the starting cell. The current snapshot has player class, subclass, armor ability, relative cell, floor, HP, max HP, shield, hunger, level, rooted state (Hero.rooted), invisibility and displayed cloak charge and capacity. No hidden state, internal enemy identifiers, seeds or raw game logs enter the protocol.
+
+### Inventory and resources
+
+[InventoryView](../bridge/java/InventoryView.java) adds inventory.items, gold, keys, free_slots and dew_space. [ItemActions](../bridge/java/ItemActions.java) uses public inspection results only. The player includes a healing indicator. See [survival](SURVIVAL.md) for implemented signals, pickup and consumption receipts, source paths, and how to handle interrupted acquisitions. Other inventory fields in the proposed schema below remain future work.
 
 ### Combat observations
 
@@ -80,7 +84,7 @@ Each request has integer `v=1`, unique string `id`, string `op` and object `args
 |---|---|---|---|
 | `reset_game()` | Required config_version, optional seed_text string only via a permitted in-game custom seed flow. Check game code 932, fixed config, isolated unused slot and Rogue unlock. Release builds gate custom seeds on the VICTORY badge (HeroSelectScene.java:236–239,642). Start normal Rogue and await first decision. | Snapshot with fresh episode, revision 0 and actual starting state | `version_mismatch`, `build_mismatch`, `unsafe_profile`, `rogue_locked`, `seed_unavailable`, `already_started` |
 | `get_observation()` | Empty args. Read the last committed snapshot without running game code, advancing time or consuming randomness. | Same snapshot at the same revision | `no_episode`, `busy` |
-| `perform_action(action)` | Exactly one [advertised action](AGENT_ACTION_SPEC.md). Recheck revision, prompt and public preconditions. Submit once and wait for a new stable boundary. | New snapshot, revision advanced once even for a zero-time input. Include outcome `applied`, `prompt`, `blocked` or `terminal` based on public feedback. | `stale_revision`, `invalid_action`, `busy`, `unsupported_prompt` |
+| `perform_action(action)` | Exactly one [advertised action](AGENT_ACTION_SPEC.md). Recheck revision, prompt and public preconditions. Submit once and wait for a new stable boundary. | New snapshot, revision advanced once even for a zero-time input. Include outcome `applied`, `interrupted`, `prompt`, `blocked` or `terminal` based on public feedback. | `stale_revision`, `invalid_action`, `busy`, `unsupported_prompt` |
 | `get_game_status()` | Empty args. Read last committed phase and final outcome, including during transitions. | `phase` and `result` only, plus envelope metadata | `no_episode` for wrong or expired handle |
 
 Success envelope has `v,id,ok=true,episode,revision,data`. A snapshot in data contains `phase,result,observation,candidates,mask` plus outcome for performed actions. Phases are `starting, ready, prompt, busy, terminal, fault`. Result is null until `won` or `lost`. A transport fault or timeout truncates the episode and never counts as a death. For example, a successful status reply and a rejected write look like this.

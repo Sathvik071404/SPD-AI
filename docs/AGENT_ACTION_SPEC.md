@@ -1,6 +1,6 @@
 # Agent actions and masking · proposed v1
 
-Applies only to the [Windows bridge](GAME_ADAPTER_SPEC.md) and [fixed build](../config/rogue_build.json). Phase 5 implements WAIT, MOVE, OPEN_DOOR, ATTACK, PICK_UP, EQUIP, UNEQUIP and IDENTIFY. See [survival](SURVIVAL.md) for the implemented subset. Other rows are future requirements and are rejected by the current adapter. References use the [mechanics source root](ROGUE_MECHANICS_SPEC.md). H means `actors/hero/Hero.java`.
+Applies only to the [Windows bridge](GAME_ADAPTER_SPEC.md) and [fixed build](../config/rogue_build.json). Phase 5 implements WAIT, MOVE, OPEN_DOOR, ATTACK, PICK_UP, EQUIP, UNEQUIP, IDENTIFY and USE_ITEM. See [survival](SURVIVAL.md) for the implemented subset. Other rows are future requirements and are rejected by the current adapter. References use the [mechanics source root](ROGUE_MECHANICS_SPEC.md). H means `actors/hero/Hero.java`.
 
 ## One input per decision
 
@@ -19,6 +19,10 @@ Phase 3.5 derives these slots only from current local sight. The Python controll
 [StepActions](../bridge/java/StepActions.java) uses only the public observation. The first nine slots are WAIT, NW, N, NE, W, E, SW, S, SE. Directions carry the adjacent destination in spawn-relative coordinates. A visible ordinary closed door gets OPEN_DOOR. Every other direction gets MOVE. Missing and remembered-only neighbors always have a false mask. Root, visible occupants, items, containers, plants and nonwalkable terrain (including stairs, known active traps and locks) also disable movement.
 
 [Bridge](../bridge/java/Bridge.java) validates the complete enabled tuple. As in scenes/CellSelector.moveFromActions, it calls Hero.handle and then Hero.next for a move. It interrupts a different routed action before submission. A dispatched step ends with applied at the requested cell, blocked otherwise, or terminal on death. Use elapsed_ticks for actual cost. Unexpected prompts stop the worker. Automatic search, door changes, terrain effects and enemies remain under game control.
+
+### Items
+
+After attacks come ordinary pickup candidates in current cell order, then inventory actions in accessible item order. Each known identification scroll contributes one tuple per supported unidentified target. Use the latest candidate and mask, never a cached slot. Example shapes include `{"id":"USE_ITEM","params":{"item":"i450_4","verb":"EAT"}}` and `{"id":"IDENTIFY","params":{"item":"i8_5","target":"i8_6"}}`. [Survival](SURVIVAL.md) specifies the exact supported items, safety restrictions and feedback including interrupted approaches.
 
 ### Ordinary melee
 

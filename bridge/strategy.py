@@ -10,6 +10,46 @@ class Option:
     priority: int
 
 
+@dataclass(frozen=True)
+class Reserves:
+    emergency_hp: float = 0.35
+    recover_hp: float = 0.60
+
+
+def resource_options(obs, enabled, reserves):
+    player = obs["player"]
+    hp = player["hp"] / player["max_hp"]
+    threatened = any(e["kind"] == "enemy" for e in obs["entities"])
+    items = {i["handle"]: i for i in obs["inventory"]["items"]}
+    for action in enabled:
+        if action["id"] != "USE_ITEM":
+            continue
+        item = items[action["params"]["item"]]
+        if not item["identified"]:
+            continue
+        use = item.get("use")
+        if use in ("healing", "dew") and not player["healing"]:
+            if hp <= reserves.emergency_hp:
+                # A single drop may be insufficient against an adjacent attacker.
+                yield Option(action, "emergency_" + use, 100 if use == "healing" else 95)
+            elif use == "dew" and hp <= reserves.recover_hp and not threatened:
+                yield Option(action, "recover_dew", 70)
+        if threatened:
+            continue
+        if use == "strength":
+            yield Option(action, "gain_strength", 50)
+        if item["category"] == "food":
+            if player["hunger"] == "starving":
+                yield Option(action, "eat", {"pasty": 83, "ration": 82, "small_ration": 81}[use])
+            elif player["hunger"] == "hungry" and hp <= reserves.recover_hp and use != "pasty":
+                yield Option(action, "eat_before_starvation", 65)
+
+
+def select(observation, options):
+    """Deterministic selector. A future learned policy can rank these same enabled options."""
+    return max(options, key=lambda option: option.priority, default=None)
+
+
 def gear_value(item, player):
     """Compare only within a slot. Unknowns are candidates for identification."""
     if item.get("known_curse") is True:
@@ -33,6 +73,10 @@ def equipment_options(obs, enabled):
         params = action["params"]
         if action["id"] == "IDENTIFY":
             target = items[params["target"]]
+            if target["category"] == "potion":
+                if not any(i.get("use") == "healing" for i in items.values()):
+                    yield Option(action, "identify_potion", 20)
+                continue
             if gear_value(target, player)[0] == "identify" and target.get("strength", 0) <= player["strength"]:
                 yield Option(action, "identify_" + target["category"], 25)
         elif action["id"] == "EQUIP":

@@ -56,7 +56,7 @@ class LiveBridgeTest(unittest.TestCase):
                 "xp": 0, "next_level_xp": 10, "strength": 10, "charmed": False, "effects": [],
                 "class": "Rogue", "subclass": None, "armor_ability": None,
                 "hp": 20, "max_hp": 20, "level": 1, "floor": 1, "cell": [0, 0],
-                "hunger": "normal", "shield": 0, "rooted": False,
+                "hunger": "normal", "shield": 0, "rooted": False, "healing": False,
             })
             self.assertEqual(obs["rogue"], {"invisible": False, "cloak_charge": 3, "cloak_cap": 3})
             profile = game.directory / "profile"

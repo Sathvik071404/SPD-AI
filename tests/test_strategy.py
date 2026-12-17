@@ -1,6 +1,9 @@
 import unittest
 
-from bridge.strategy import equipment_options, gear_value
+from bridge.memory import SpatialMemory
+from bridge.strategy import Option, equipment_options, gear_value
+from bridge.survival import SurvivalController
+from test_combat import fight
 
 
 class StrategyTest(unittest.TestCase):
@@ -30,3 +33,50 @@ class StrategyTest(unittest.TestCase):
         self.assertEqual(next(equipment_options(self.obs, [identify])).action, identify)
         self.spare["strength"] = 14
         self.assertFalse(list(equipment_options(self.obs, [identify])))
+
+
+class ResourceTest(unittest.TestCase):
+    def scenario(self, *uses, hp=20, hunger="normal", enemy=False):
+        data = fight((1, 0), hp=hp) if enemy else fight(hp=hp)
+        obs = data["observation"]
+        obs["player"].update(healing=False, hunger=hunger)
+        items = []
+        for use in uses:
+            handle = f"i3_{len(items)}"
+            kind = {"ration": "food", "pasty": "food", "dew": "waterskin"}.get(use, "potion")
+            items.append(dict(slot="bag", handle=handle, identified=True, use=use, category=kind))
+            data["candidates"].append({"id": "USE_ITEM", "params": {
+                "item": handle, "verb": "EAT" if kind == "food" else "DRINK"}})
+            data["mask"].append(True)
+        obs["inventory"] = {"items": items, "free_slots": 5, "dew_space": 19}
+        self.floor = SpatialMemory().observe("one", obs)
+        self.brain = SurvivalController()
+        return data
+
+    def test_conservation_and_danger(self):
+        data = self.scenario("ration", hunger="hungry")
+        self.assertEqual(self.brain.choose(data, self.floor)[1], "explore")
+        data["observation"]["player"]["hunger"] = "starving"
+        self.assertEqual(self.brain.choose(data, self.floor)[1], "eat")
+        data = self.scenario("ration", "dew", "healing", hp=5, hunger="starving", enemy=True)
+        self.assertEqual(self.brain.choose(data, self.floor)[1], "emergency_healing")
+        self.assertEqual(self.brain.combat.retreats, 0)
+        data["observation"]["player"]["healing"] = True
+        self.assertEqual(self.brain.choose(data, self.floor)[1], "retreat")
+
+    def test_dew_mask_and_unknown_identity(self):
+        data = self.scenario("dew", "healing", hp=11)
+        self.assertEqual(self.brain.choose(data, self.floor)[1], "recover_dew")
+        data["mask"][-2] = False
+        self.assertEqual(self.brain.choose(data, self.floor)[1], "explore")
+        data["observation"]["player"]["hp"] = 3
+        data["observation"]["inventory"]["items"][-1]["identified"] = False
+        self.assertEqual(self.brain.choose(data, self.floor)[1], "explore")
+
+    def test_interruption_and_selector_boundary(self):
+        data = self.scenario("ration", enemy=True)
+        data["outcome"] = "interrupted"
+        self.assertEqual(self.brain.choose(data, self.floor)[1], "attack")
+        self.brain.selector = lambda obs, options: Option({"id": "FAKE"}, "invalid", 999)
+        with self.assertRaises(ValueError):
+            self.brain.choose(data, self.floor)

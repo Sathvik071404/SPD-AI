@@ -1,10 +1,10 @@
 # SPD-AI
 
-Windows desktop bridge for a fixed Rogue → Assassin → Smoke Bomb player in Shattered Pixel Dungeon 4.0.3. The `spd-ai-windows` branch runs autonomous floor 1 exploration with optional melee combat. `main` preserves the Phase 1 specifications.
+Windows desktop bridge for a fixed Rogue → Assassin → Smoke Bomb player in Shattered Pixel Dungeon 4.0.3. The `spd-ai-windows` branch runs autonomous floor 1 exploration with optional melee combat, collection and resource management. `main` preserves the Phase 1 specifications.
 
-## Watch the Rogue collect loot
+## Watch the Rogue manage supplies
 
-From an initialized Windows environment run `.\.venv\Scripts\python.exe -B -m bridge.survival --show --max-actions 80`. Watch the pickup labels and verified inventory changes. See [survival](docs/SURVIVAL.md).
+From an initialized Windows environment run `.\.venv\Scripts\python.exe -B -m bridge.survival --show --max-actions 80`. Watch the Rogue explore, fight, seek loot, verify pickups and manage food, equipment and healing. This is a deterministic baseline. The default run may end before hunger starts. See [survival](docs/SURVIVAL.md).
 
 ## Watch the Rogue explore and fight
 
@@ -36,7 +36,7 @@ The explorer stops when an enemy appears, a step is blocked, no suitable route r
 
 To repeat the original one-turn test instead, run `.\.venv\Scripts\python.exe -B -m bridge.demo --show`. It checks two identical reads followed by a single WAIT.
 
-Only a copy of the earned badge file enters the worker. No save slot or game binary is edited in the original installation. The game currently accepts WAIT, MOVE, OPEN_DOOR, ATTACK, PICK_UP, EQUIP, UNEQUIP and IDENTIFY. No model has been trained.
+Only a copy of the earned badge file enters the worker. No save slot or game binary is edited in the original installation. The game currently accepts WAIT, MOVE, OPEN_DOOR, ATTACK, PICK_UP, EQUIP, UNEQUIP, IDENTIFY and USE_ITEM. No model has been trained.
 
 ## Run tests
 
@@ -46,9 +46,9 @@ The explorer prints ordinary sight distance, currently visible cells and total k
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -p live_projection.py -v
 ```
 
-This checks decisions on generated observations. The playable demonstration still starts on floor 1 and stops at enemy sight.
+This checks decisions on generated observations. All playable demos start on floor 1. Only exploration-only mode stops on sight.
 
-The first command checks the fixed build, exploration, memory and combat decisions. The second launches the game and verifies isolation using the default package location. Close the regular game first so its own saves do not change during the integrity check.
+The first command checks the fixed build, exploration, memory, combat, equipment and resource decisions. The second launches the game and verifies isolation using the default package location. Close the regular game first so its own saves do not change during the integrity check.
 
 ```powershell
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v

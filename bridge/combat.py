@@ -132,6 +132,8 @@ def play(game, max_actions, *, show=False, log=print, controller=None):
         result = "  DEFEATED" if data.get("defeated") else ""
         if "pickup" in data:
             result = f'  {data["pickup"]}'
+        if "consumption" in data:
+            result = f'  {data["consumption"]}  hunger {data["observation"]["player"]["hunger"]}'
         log(f'{number:3}  {decision}  {action["id"]} {action["params"]}  {describe(data)}{result}')
         if data["phase"] != "ready":
             return data["phase"]

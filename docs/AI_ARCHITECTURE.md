@@ -2,6 +2,12 @@
 
 **Objective.** Learn to finish official Shattered Pixel Dungeon 4.0.3 using the [fixed Rogue → Assassin → Smoke Bomb build](../config/rogue_build.json). A game-confirmed win measures success. Track ascent separately. The Windows bridge supports a scripted exploration baseline. The learning environment, neural policy and training remain planned.
 
+## Phase 5 decision boundary
+
+1. **Game knowledge** comes from the official Windows engine. InventoryView exposes inspected facts and uncertainty. StepActions and ItemActions produce the bridge's conservative supported subset from that public information. They do not calculate a strategy score.
+2. **Strategic knowledge** lives in [strategy.py](../bridge/strategy.py), [survival.py](../bridge/survival.py), CombatController and Explorer. They propose current enabled actions with reasons, using remembered sightings only to plan. See [resource and equipment decisions](SURVIVAL.md) for assumptions.
+3. **Selection** receives a public observation and tuple of proposed options. The current selector takes the highest priority, with deterministic proposal order for ties. A replacement can rank the same options. The controller checks membership and mask before dispatch. A future masked PPO implementation will need a stable encoding and wider proposal coverage. Currently combat proposes a single tactical action and most loot routing proposes one next step. This limits what a learner could discover. No learning, optimization or model weights are present.
+
 ## Running baseline
 
 Phase 3.5 separates [spatial memory, strategic search and tactical control](VISION_AND_MEMORY.md). The active controller reads a variable-sized current view. It can plan across remembered rooms without exposing distant cells as actionable. The full memory is independent of any future neural input crop.

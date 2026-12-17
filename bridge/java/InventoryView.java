@@ -6,8 +6,12 @@ import com.shatteredpixel.shatteredpixeldungeon.items.*;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.SmallRation;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.Pasty;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.Key;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
@@ -25,6 +29,8 @@ import org.json.JSONObject;
 final class InventoryView {
     private static String category(Item item) {
         if (item instanceof Gold) return "gold";
+        if (item instanceof Dewdrop) return "dew";
+        if (item instanceof Waterskin) return "waterskin";
         if (item instanceof Key) return "key";
         if (item instanceof Food) return "food";
         if (item instanceof MeleeWeapon) return "weapon";
@@ -46,6 +52,18 @@ final class InventoryView {
         JSONObject result = new JSONObject().put("label", item.name()).put("category", category(item))
                 .put("count", item.quantity()).put("identified", item.isIdentified());
         if (item instanceof ScrollOfIdentify && item.isIdentified()) result.put("use", "identify");
+        if (item.getClass() == Food.class) result.put("use", "ration");
+        if (item instanceof SmallRation) result.put("use", "small_ration");
+        if (item.getClass() == Pasty.class) result.put("use", "pasty");
+        if (item instanceof Waterskin skin) {
+            String[] status = skin.status().split("/");
+            result.put("use", "dew").put("drops", Integer.parseInt(status[0]))
+                    .put("capacity", Integer.parseInt(status[1]));
+        }
+        if (item instanceof Potion potion && potion.isKnown()) {
+            if (item.getClass() == PotionOfHealing.class) result.put("use", "healing");
+            if (item.getClass() == PotionOfStrength.class) result.put("use", "strength");
+        }
         boolean known = item.levelKnown;
         if (item instanceof MeleeWeapon w) {
             result.put("tier", w.tier).put("strength", known ? w.STRReq() : w.STRReq(0))
@@ -84,7 +102,13 @@ final class InventoryView {
             items.put(describe(item).put("slot", slot).put("handle", "i" + revision + "_" + items.length()));
         }
         int keys = Notes.getRecords(Notes.KeyRecord.class).stream().mapToInt(Notes.KeyRecord::quantity).sum();
+        int space = 0;
+        for (Object value : items) {
+            JSONObject item = (JSONObject) value;
+            if (item.has("drops")) space = item.getInt("capacity") - item.getInt("drops");
+        }
         return new JSONObject().put("items", items).put("gold", Dungeon.gold).put("keys", keys)
+                .put("dew_space", space)
                 .put("free_slots", bag.backpack.capacity() - bag.backpack.items.size());
     }
 
@@ -95,6 +119,10 @@ final class InventoryView {
         int count = 0;
         for (Object value : inventory.getJSONArray("items")) {
             JSONObject item = (JSONObject) value;
+            if (category.equals("dew") || category.equals("waterskin")) {
+                count += item.optInt("drops", 0);
+                continue;
+            }
             if (category.equals(item.getString("category")) && target.getString("label").equals(item.getString("label")))
                 count += item.getInt("count");
         }

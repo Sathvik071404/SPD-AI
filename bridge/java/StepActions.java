@@ -68,6 +68,8 @@ final class StepActions {
             Cell target = Cell.of(tile);
             boolean space = category.equals("gold") || category.equals("key")
                     || obs.getJSONObject("inventory").getInt("free_slots") > 0;
+            if (category.equals("dew")) space = obs.getJSONObject("inventory").getInt("dew_space")
+                    >= tile.getJSONObject("loot").getInt("count");
             actions.put(new JSONObject().put("id", "PICK_UP")
                     .put("params", new JSONObject().put("cell", tile.getJSONArray("cell"))));
             mask.put(space && !threatened && !occupied.contains(target)

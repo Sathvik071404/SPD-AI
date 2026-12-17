@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.utils.Signal;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Healing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.*;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
@@ -37,6 +38,7 @@ public final class Bridge extends WindowsGame {
     private JSONObject pickup;
     private Item changed;
     private String change;
+    private JSONObject used;
     private Signal.Listener<String> defeatListener;
     private volatile boolean defeated;
     private boolean advancing;
@@ -123,6 +125,13 @@ public final class Bridge extends WindowsGame {
             String outcome = destination < 0 || hero.pos == destination ? "applied" : "blocked";
             destination = -1;
             JSONObject result = new JSONObject(snapshot.toString());
+            if (used != null) {
+                int spent = InventoryView.total(previous.getJSONObject("observation").getJSONObject("inventory"), used)
+                        - InventoryView.total(snapshot.getJSONObject("observation").getJSONObject("inventory"), used);
+                if (spent <= 0) outcome = "blocked";
+                result.put("consumption", new JSONObject().put("label", used.getString("label")).put("spent", spent));
+                used = null;
+            }
             if (changed != null) {
                 boolean success = switch (change) {
                     case "EQUIP" -> changed.isEquipped(hero);
@@ -139,7 +148,15 @@ public final class Bridge extends WindowsGame {
                 boolean collected = outcome.equals("applied") && delta == pickup.getInt("count");
                 result.put("pickup", new JSONObject().put("label", pickup.getString("label"))
                         .put("delta", delta).put("verified", collected));
-                if (!collected) outcome = "blocked";
+                if (!collected) {
+                    boolean interrupted = delta == 0 && outcome.equals("applied") && tick > previous
+                            .getJSONObject("observation").getDouble("elapsed_ticks");
+                    outcome = "blocked";
+                    for (Object value : snapshot.getJSONObject("observation").getJSONArray("entities")) {
+                        if (interrupted && ((JSONObject) value).getString("kind").equals("enemy"))
+                            outcome = "interrupted";
+                    }
+                }
                 pickup = null;
             }
             reply(null, revision == 0 ? snapshot : result.put("outcome", outcome));
@@ -225,6 +242,11 @@ public final class Bridge extends WindowsGame {
         JSONObject params = action.getJSONObject("params");
         Item item = InventoryView.resolve(hero, params.getString("item"), revision);
         change = action.getString("id");
+        if (change.equals("USE_ITEM")) {
+            used = InventoryView.describe(item);
+            item.execute(hero, params.getString("verb"));
+            return;
+        }
         changed = item;
         switch (change) {
             case "EQUIP" -> item.execute(hero, EquipableItem.AC_EQUIP);
@@ -287,6 +309,7 @@ public final class Bridge extends WindowsGame {
                 .put("hp", hero.HP).put("max_hp", hero.HT).put("level", hero.lvl)
                 .put("shield", hero.shielding()).put("hunger", state).put("rooted", hero.rooted);
         CombatView.player(player, hero);
+        player.put("healing", hero.buff(Healing.class) != null);
         JSONObject rogue = new JSONObject().put("invisible", hero.invisible > 0);
         if (hero.belongings.artifact() instanceof CloakOfShadows cloak && cloak.status() != null) {
             String[] charge = cloak.status().split("/");

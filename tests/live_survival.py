@@ -35,6 +35,42 @@ class SurvivalTest(unittest.TestCase):
             self.assertEqual(data["observation"]["inventory"]["free_slots"], start["inventory"]["free_slots"])
             self.assertEqual(data["observation"]["elapsed_ticks"], 4)
 
+    def test_ration(self):
+        # WAIT is a test driver. Only the controller decides when to spend the ration.
+        with GameClient(local_only=True) as game:
+            data = game.reset_game()
+            controller = SurvivalController()
+            states = {}
+            for _ in range(461):
+                obs = data["observation"]
+                self.assertFalse(obs["entities"])
+                hunger = obs["player"]["hunger"]
+                if hunger not in states:
+                    states[hunger] = obs["elapsed_ticks"]
+                    action, mode = controller.choose(data, game.memory.current)
+                    if hunger == "starving":
+                        self.assertEqual(mode, "eat")
+                        break
+                    self.assertNotEqual(action["id"], "USE_ITEM")
+                data = game.perform_action({"id": "WAIT", "params": {}})
+            else:
+                self.fail("No natural starvation transition")
+            self.assertEqual(list(states), ["normal", "hungry", "starving"])
+            self.assertEqual(action["params"]["verb"], "EAT")
+            with self.assertRaises(BridgeError) as error:
+                game.perform_action({"id": "USE_ITEM", "params": action["params"] | {"verb": "DRINK"}})
+            self.assertEqual(error.exception.code, "invalid_action")
+            data = game.perform_action(action)
+            after = data["observation"]
+            self.assertEqual(data["consumption"]["spent"], 1)
+            self.assertFalse(any(i.get("use") == "ration" for i in after["inventory"]["items"]))
+            self.assertEqual(after["player"]["hunger"], "normal")
+            self.assertEqual(after["elapsed_ticks"] - obs["elapsed_ticks"], 3)
+            action, mode = controller.choose(data, game.memory.current)
+            self.assertIsNotNone(action)
+            self.assertEqual(game.perform_action(action)["outcome"], "applied")
+            print("Hunger", states, "ate at", after["elapsed_ticks"], "resumed", mode)
+
     def test_collect(self):
         for _ in range(4):
             with GameClient(local_only=True) as game:
@@ -62,13 +98,17 @@ class SurvivalTest(unittest.TestCase):
                         raise
                     if data["phase"] != "ready" or data["outcome"] == "blocked":
                         break
+                    if data["outcome"] == "interrupted":
+                        self.assertFalse(data["pickup"]["verified"])
+                        self.assertEqual(data["pickup"]["delta"], 0)
+                        continue
                     if collecting:
                         after = game.get_observation()["observation"]
                         self.assertEqual(after, data["observation"])
                         self.assertEqual(after["player"]["cell"], cell)
                         self.assertTrue(data["pickup"]["verified"])
                         self.assertEqual(data["pickup"]["delta"], item["count"])
-                        if item["category"] in ("gold", "key"):
+                        if item["category"] in ("gold", "key", "dew"):
                             continue
 
                         def count(obs):

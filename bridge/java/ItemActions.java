@@ -40,12 +40,26 @@ final class ItemActions {
             if ("identify".equals(item.optString("use"))) {
                 for (Object other : items) {
                     JSONObject target = (JSONObject) other;
-                    if (target.getBoolean("identified") || !GEAR.contains(target.getString("category"))) continue;
+                    String kind = target.getString("category");
+                    if (target.getBoolean("identified") || !(GEAR.contains(kind) || kind.equals("potion"))) continue;
                     actions.put(new JSONObject().put("id", "IDENTIFY").put("params", new JSONObject()
                             .put("item", item.getString("handle")).put("target", target.getString("handle"))));
                     mask.put(!threatened && player.getJSONArray("effects").length() == 0);
                 }
             }
+            String use = item.optString("use");
+            if (use.isEmpty() || use.equals("identify") || !item.getBoolean("identified")) continue;
+            boolean injured = player.getInt("hp") < player.getInt("max_hp") && !player.getBoolean("healing");
+            boolean food = category.equals("food");
+            boolean allowed = switch (use) {
+                case "ration", "small_ration", "pasty" -> !threatened && !player.getString("hunger").equals("normal");
+                case "healing" -> injured;
+                case "dew" -> injured && item.getInt("drops") > 0;
+                case "strength" -> !threatened;
+                default -> false;
+            };
+            actions.put(new JSONObject().put("id", "USE_ITEM").put("params", params.put("verb", food ? "EAT" : "DRINK")));
+            mask.put(allowed);
         }
     }
 }
