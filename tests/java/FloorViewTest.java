@@ -16,9 +16,9 @@ import org.json.JSONObject;
 
 public final class FloorViewTest {
     private static JSONObject read(FloorView view, SewerLevel level) {
-        JSONObject result = new JSONObject();
-        view.append(result, level, level.heroFOV, List.of());
+        JSONObject result = new JSONObject().put("revision", 0).put("elapsed_ticks", 0);
         result.put("player", new JSONObject().put("cell", FloorView.cell(24, 24, 7)).put("rooted", false));
+        view.append(result, level, level.heroFOV, List.of());
         JSONObject decision = StepActions.append(new JSONObject().put("observation", result));
         result.put("mask", decision.getJSONArray("mask")).put("candidates", decision.getJSONArray("candidates"));
         return result;
@@ -70,6 +70,10 @@ public final class FloorViewTest {
         level.map[17] = WATER;
         level.discoverable[17] = level.visited[17] = true;
         Rat rat = new Rat();
+        JSONObject shown = CombatView.entity(rat, FloorView.cell(25, 24, 7), before, 0);
+        assert shown.getBoolean("adjacent") && shown.getString("type").equals("rat");
+        assert shown.getInt("health_bar") == 4 && !shown.has("hp") && !shown.has("state");
+        assert shown.getString("handle").equals("r0_0");
         rat.pos = 17;
         level.mobs.add(rat);
         assert before.similar(read(view, level));

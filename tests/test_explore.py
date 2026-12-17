@@ -12,7 +12,7 @@ def snapshot(here, floor, *, masked=(), enemy=False):
         actions.append({"id": "OPEN_DOOR" if floor.get(c) == "door" else "MOVE",
                         "params": {"cell": list(c)}})
         mask.append(c in floor and c not in masked)
-    entities = [{"kind": "enemy", "label": "rat", "cell": [2, 0]}] if enemy else []
+    entities = [{"kind": "enemy", "label": "rat", "cell": [2, 0], "distance": 1}] if enemy else []
     obs = {"player": {"cell": list(here), "hp": 20, "floor": 1}, "cells": cells,
            "branch": 0, "vision": {"view_distance": 8},
            "entities": entities, "elapsed_ticks": 0}

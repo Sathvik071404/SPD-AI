@@ -177,6 +177,7 @@ public final class Bridge extends WindowsGame {
                 .put("armor_ability", JSONObject.NULL).put("cell", cell).put("floor", Dungeon.depth)
                 .put("hp", hero.HP).put("max_hp", hero.HT).put("level", hero.lvl)
                 .put("shield", hero.shielding()).put("hunger", state).put("rooted", hero.rooted);
+        CombatView.player(player, hero);
         JSONObject rogue = new JSONObject().put("invisible", hero.invisible > 0);
         if (hero.belongings.artifact() instanceof CloakOfShadows cloak && cloak.status() != null) {
             String[] charge = cloak.status().split("/");
@@ -184,7 +185,7 @@ public final class Bridge extends WindowsGame {
                     .put("cloak_cap", Integer.parseInt(charge[1]));
         }
         JSONObject observation = new JSONObject().put("player", player).put("rogue", rogue)
-                .put("elapsed_ticks", tick).put("branch", Dungeon.branch);
+                .put("elapsed_ticks", tick).put("branch", Dungeon.branch).put("revision", revision);
         Vision vision = Vision.read(hero);
         observation.put("vision", vision.json());
         floor.append(observation, Dungeon.level, vision.local(Dungeon.level, hero.pos), hero.mindVisionEnemies);

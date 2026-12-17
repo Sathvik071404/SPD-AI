@@ -94,8 +94,7 @@ final class FloorView {
                 if (!(mob instanceof EbonyMimic)) tile.put("container", mob.name());
                 continue;
             }
-            entities.put(new JSONObject().put("cell", position).put("label", mob.name())
-                    .put("kind", mob.alignment == Alignment.ENEMY ? "enemy" : "other"));
+            entities.put(CombatView.entity(mob, position, observation, entities.length()));
         }
         observation.put("cells", cells).put("entities", entities);
     }

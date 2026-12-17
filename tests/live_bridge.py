@@ -35,7 +35,9 @@ class LiveBridgeTest(unittest.TestCase):
             self.assertEqual(initial["candidates"][0], WAIT)
             self.assertIs(initial["mask"][0], True)
             obs = initial["observation"]
-            self.assertEqual(set(obs), {"elapsed_ticks", "player", "rogue", "cells", "entities", "vision", "branch"})
+            self.assertEqual(set(obs), {"elapsed_ticks", "player", "rogue", "cells", "entities", "vision",
+                                        "branch", "revision"})
+            self.assertEqual(obs["revision"], 0)
             self.assertEqual(obs["branch"], 0)
             self.assertEqual(obs["vision"], {"view_distance": 8, "sense_distance": 1,
                                              "effects": {}, "torch_count": 0,
@@ -47,7 +49,11 @@ class LiveBridgeTest(unittest.TestCase):
             self.assertTrue(any(t["walkable"] for t in cells.values()))
             self.assertTrue(all(tuple(e["cell"]) in cells for e in obs["entities"]))
             self.assertEqual(obs["elapsed_ticks"], 0)
-            self.assertEqual(obs["player"], {
+            player = obs["player"].copy()
+            self.assertTrue(player.pop("armor"))
+            self.assertTrue(player.pop("weapon"))
+            self.assertEqual(player, {
+                "xp": 0, "next_level_xp": 10, "strength": 10, "charmed": False, "effects": [],
                 "class": "Rogue", "subclass": None, "armor_ability": None,
                 "hp": 20, "max_hp": 20, "level": 1, "floor": 1, "cell": [0, 0],
                 "hunger": "normal", "shield": 0, "rooted": False,
@@ -146,6 +152,17 @@ class LiveBridgeTest(unittest.TestCase):
                         self.assertLess(t["last_seen"], obs["elapsed_ticks"])
                         self.assertFalse({"item", "trap", "plant", "container"} & t.keys())
                 self.assertTrue(all(tuple(e["cell"]) in visible for e in obs["entities"]))
+                for i, e in enumerate(obs["entities"]):
+                    if e["kind"] != "enemy":
+                        continue
+                    self.assertEqual(e["handle"], f"r{game.revision}_{i}")
+                    self.assertEqual(e["observed_at"], obs["elapsed_ticks"])
+                    self.assertIn(e["health_bar"], range(1, 5))
+                    self.assertIsInstance(e["effects"], list)
+                    self.assertFalse({"hp", "max_hp", "state", "target", "enemySeen"} & e.keys())
+                    distance = max(abs(x-y) for x, y in zip(e["cell"], obs["player"]["cell"]))
+                    self.assertEqual(e["distance"], distance)
+                    self.assertEqual(e["adjacent"], distance == 1)
                 if history:
                     prior = history[-1]["observation"]
                     self.assertFalse(any(e["kind"] == "enemy" for e in prior["entities"]))

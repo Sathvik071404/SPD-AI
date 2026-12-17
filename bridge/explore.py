@@ -111,7 +111,8 @@ def explore(game, max_steps=80, *, show=False, log=print):
         log(f'Known cells  {initial} -> {final}')
         for e in obs["entities"]:
             if e["kind"] == "enemy":
-                log(f'Visible enemy  {e["label"]} at {e["cell"]}')
+                log(f'Visible enemy  {e["label"]} at {e["cell"]}  distance {e["distance"]}  '
+                    f'bar {e.get("health_bar", "?")}/4  effects {e.get("effects", [])}')
     if show:
         time.sleep(4)
     return reason, moves, data

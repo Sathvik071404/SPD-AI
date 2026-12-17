@@ -99,9 +99,15 @@ Added bridge/memory.py and tests/test_memory.py. Updated bridge/client.py, demo.
 
 Ran both suites, the visible exploration demo, the WAIT demo and the projection command below. A real run moved four steps, entered a door, saw a marsupial rat at [3,11] and stopped with 20 HP, 97 visible and 117 known cells. Final rerun passed 15 unit and 6 integration tests, including 33,409 coordinates, changing sight and one enabled move selected on each generated entrance from 21 to 26. The live regression stopped on enemy sight after two steps, 56 to 90 known. WAIT advanced one tick. Profile and package integrity comparisons passed. Used git diff --check, git commit, git push origin spd-ai-windows and verified both remote refs.
 
+### Phase 4A · Public combat observations
+
+Started from clean ba8fc9b on spd-ai-windows. Both baseline suites passed. Added bridge/java/CombatView.java and updated Bridge.java, FloorView.java, bridge/explore.py, tests/test_explore.py, tests/live_bridge.py, tests/java/FloorViewTest.java, docs/GAME_ADAPTER_SPEC.md and this handover. Player fields include gear titles, strength, XP, visible effects and charm. Enemies have revision-scoped handles, displayed type, distance, adjacency, tick, effects and a four-band health bar. No raw enemy health or AI state.
+
+Ran the unit suite, focused live_projection.py and bridge.explore --show below. All passed. A real Rogue saw a rat at distance 2 with bar 4/4 on tick 7 and stopped. A separate Python GameClient probe saw two rats at distances 4 and 7 with distinct handles. Two reads matched.
+
 ## Current work
 
-Phase 3.5 is verified within the limits below. The next requested milestone to plan is Phase 4A, public enemy targeting and health observations before introducing combat actions.
+Phase 4A verified. Next add an ordinary adjacent ATTACK and verify official combat resolution before enabling autonomous tactics.
 
 ## Pending work
 
@@ -168,7 +174,7 @@ Keep the normal game closed during live tests. The suite compares SHA-256 and la
 
 ## Next steps
 
-1. Re-run both suites and watch bridge.explore --show. Preserve the stop-on-sight explorer and local sight filtering. Demonstrate public enemy observations in a real encounter before enabling attacks.
+1. Preserve the stop-on-sight explorer and local sight filtering. Keep handles out of historical memory.
 2. Inspect Hero.handle, attack resolution and the Windows UI for public enemy targeting and health. Add a revision-bound ATTACK for a visible adjacent hostile with paired mask tests.
 3. On a real Rogue run, demonstrate a combat decision, verify damage or a miss, then resume exploration when safe. Stop on unsupported prompts or terminal state.
 4. Cover pickups, stairs, equipment, Rogue abilities, end states and fixed progression. Freeze acquisition order and interface versions before Gymnasium or training work.

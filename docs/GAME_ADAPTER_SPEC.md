@@ -21,6 +21,14 @@ with GameClient() as game:
 
 The client returns the data object and tracks episode and revision separately. A fresh request reads the last committed public snapshot after checking the game clock. The clock is `Statistics.duration + Actor.now()` because Actor.fixTime moves whole ticks between the two. This diagnostic is separate from the protocol revision. The origin is the starting cell. The current snapshot has player class, subclass, armor ability, relative cell, floor, HP, max HP, shield, hunger, level, rooted state (Hero.rooted), invisibility and displayed cloak charge and capacity. No hidden state, internal enemy identifiers, seeds or raw game logs enter the protocol.
 
+### Combat observations
+
+[CombatView](../bridge/java/CombatView.java) extends the public snapshot at each ready decision. Player armor and weapon are equipped item titles. Strength, shielded HP, xp and next_level_xp follow windows/WndHero.java:191–197. Effects are sorted public names for non-NONE icons as in ui/BuffIndicator.java:192. Any displayed Charm conservatively blocks the initial melee controller. Root restricts stepping. Escape options are the currently enabled steps, without a guarantee of safety.
+
+Each visible hostile gets a handle scoped to the episode and observation revision, formed from the revision and public row-order index. Only displayed names matching the localized Rat or Snake names receive those stable type tags. Other types keep their public label. Distance is max(abs(dx), abs(dy)), adjacent means distance one, and observed_at is the snapshot tick. These fields are threat cues. No internal awareness, attack intent, damage rolls or perception targets are exposed.
+
+windows/WndInfoMob.java:51–65 displays a health bar and buff icons for non-object enemies. ui/HealthBar.java:93–100 scales the health fill by the larger of maximum health and current health plus shielding. Report only the upper quartile boundary (1 to 4), omitting exact values. A 4 can mean any fill above 75%. Only current entities carry handles. Historical reports in Python retain position, label, kind and last_seen without targetability.
+
 ### Public floor snapshot
 
 [FloorView](../bridge/java/FloorView.java) projects local sight from the first entry origin for each branch and floor. Signed [x,y] coordinates increase right and down. No dimensions, raw indexes or offscreen updates are sent. See [vision and memory](VISION_AND_MEMORY.md) for source references, Halls behavior and testing limits.
