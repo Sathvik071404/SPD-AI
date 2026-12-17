@@ -130,6 +130,8 @@ def play(game, max_actions, *, show=False, log=print, controller=None):
             return decision
         data = game.perform_action(action)
         result = "  DEFEATED" if data.get("defeated") else ""
+        if "pickup" in data:
+            result = f'  {data["pickup"]}'
         log(f'{number:3}  {decision}  {action["id"]} {action["params"]}  {describe(data)}{result}')
         if data["phase"] != "ready":
             return data["phase"]
@@ -140,8 +142,8 @@ def play(game, max_actions, *, show=False, log=print, controller=None):
     return "action_limit"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(controller=None, description=__doc__):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--game", default=GAME)
     parser.add_argument("--show", action="store_true")
     parser.add_argument("--max-actions", type=int, default=80)
@@ -150,7 +152,7 @@ def main():
         parser.error("--max-actions must be positive")
     with GameClient(game=args.game, show=args.show, local_only=True) as game:
         try:
-            stop = play(game, args.max_actions, show=args.show, log=lambda s: print(s, flush=True))
+            stop = play(game, args.max_actions, controller=controller, show=args.show, log=lambda s: print(s, flush=True))
         except BridgeError as error:
             if error.code != "unsupported_prompt":
                 raise

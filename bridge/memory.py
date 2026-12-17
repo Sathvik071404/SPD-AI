@@ -50,7 +50,7 @@ class FloorMemory:
             # Only a new sighting at this coordinate can clear an old report.
             self.entities.pop(p, None)
             if "item" in t:
-                self.items[p] = Sighting(t["item"], t.get("item_kind", "item"), tick)
+                self.items[p] = Sighting(t["item"], t.get("loot", {}).get("category", t.get("item_kind", "item")), tick)
             else:
                 self.items.pop(p, None)
         for e in obs["entities"]:

@@ -86,6 +86,7 @@ final class FloorView {
             if (heap != null && heap.seen && !heap.hidden && heap.peek() != null) {
                 boolean loose = heap.type == Heap.Type.HEAP || heap.type == Heap.Type.FOR_SALE;
                 tile.put(loose ? "item" : "container", heap.title());
+                if (heap.type == Heap.Type.HEAP) tile.put("loot", InventoryView.describe(heap.peek()));
                 if (loose && heap.peek() instanceof Torch) tile.put("item_kind", "torch");
             }
             Mob mob = occupants.get(i);

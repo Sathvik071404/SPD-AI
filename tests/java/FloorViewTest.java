@@ -17,6 +17,7 @@ import org.json.JSONObject;
 public final class FloorViewTest {
     private static JSONObject read(FloorView view, SewerLevel level) {
         JSONObject result = new JSONObject().put("revision", 0).put("elapsed_ticks", 0);
+        result.put("inventory", new JSONObject().put("free_slots", 1).put("items", new org.json.JSONArray()));
         result.put("player", new JSONObject().put("cell", FloorView.cell(24, 24, 7))
                 .put("rooted", false).put("charmed", false));
         view.append(result, level, level.heroFOV, List.of());
@@ -86,10 +87,20 @@ public final class FloorViewTest {
         heap.hidden = false;
         JSONObject tile = read(view, level).getJSONArray("cells").getJSONObject(2);
         assert tile.has("trap") && tile.has("item");
+        assert !read(view, level).getJSONArray("mask").getBoolean(9);
+        level.map[25] = EMPTY;
+        level.traps.clear();
+        assert read(view, level).getJSONArray("mask").getBoolean(9);
         heap.items.addFirst(new Torch());
+        JSONObject full = read(view, level);
+        full.getJSONObject("inventory").put("free_slots", 0);
+        assert !StepActions.append(new JSONObject().put("observation", full)).getJSONArray("mask").getBoolean(9);
+        heap.items.addLast(new Gold(99));
+        assert read(view, level).getJSONArray("cells").similar(full.getJSONArray("cells"));
         assert read(view, level).getJSONArray("cells").getJSONObject(2).getString("item_kind").equals("torch");
         heap.type = Heap.Type.CHEST;
         JSONObject chest = read(view, level);
+        assert chest.getJSONArray("mask").length() == 9;
         assert !chest.getJSONArray("cells").getJSONObject(2).has("item_kind");
         heap.items.addFirst(new Gold(42));
         assert chest.similar(read(view, level));

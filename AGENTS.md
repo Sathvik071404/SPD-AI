@@ -30,7 +30,7 @@ Official Java desktop game and Windows adapter, UTF-8 JSON lines and Python 3.14
 
 ## Current architecture
 
-Windows child JVM with a dedicated profile, game-thread input and public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` (WAIT, MOVE, OPEN_DOOR, ATTACK) and `get_game_status`. Java runs the real release game through LWJGL3 with its window hidden by default. Opt-in bridge.combat delegates exploration to Explorer and selects melee, approach, repositioning, a bounded wait or retreat only on fresh sightings. The scripted Python explorer searches known cells for doors and the edge of explored terrain, checks the public mask and sends one step at a time. Future Python work includes progression and a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No training environment or model exists.
+Windows child JVM with a dedicated profile, game-thread input and public snapshots over stdin/stdout to Python. Four operations are `reset_game`, `get_observation`, `perform_action` (WAIT, MOVE, OPEN_DOOR, ATTACK, PICK_UP) and `get_game_status`. Java runs the real release game through LWJGL3 with its window hidden by default. Opt-in bridge.combat delegates exploration to Explorer and selects melee, approach, repositioning, a bounded wait or retreat only on fresh sightings. The scripted Python explorer searches known cells for doors and the edge of explored terrain, checks the public mask and sends one step at a time. Future Python work includes progression and a masked policy with a map CNN, two MLPs, feature fusion, actor and critic. No training environment or model exists.
 
 ## Fixed Rogue build
 
@@ -55,7 +55,7 @@ Windows child JVM with a dedicated profile, game-thread input and public snapsho
 - [WindowsGame.java](bridge/java/WindowsGame.java) hosts the isolated release game. [Bridge.java](bridge/java/Bridge.java) owns decisions. [Protocol.java](bridge/java/Protocol.java) handles request framing and replay protection.
 - [FloorView.java](bridge/java/FloorView.java) projects local sight using [Vision.java](bridge/java/Vision.java). Java sends only current cells with a stable origin per depth and branch. [Projection tests](tests/live_projection.py) run [paired states](tests/java/FloorViewTest.java) and [generated floors](tests/java/VisionTest.java) against official classes.
 - [Spatial memory](bridge/memory.py) stores per-episode terrain and separate sightings. [Memory tests](tests/test_memory.py) cover variable vision, revisits, stale sightings and large maps. Read [vision and memory](docs/VISION_AND_MEMORY.md) before extending navigation.
-- [StepActions.java](bridge/java/StepActions.java) derives nine base slots and one per visible hostile. [CombatView.java](bridge/java/CombatView.java) projects public combat information. [Explorer](bridge/explore.py) chooses steps and [planner tests](tests/test_explore.py) check routing and stops.
+- [StepActions.java](bridge/java/StepActions.java) derives nine base slots and additional public combat and item choices. [CombatView.java](bridge/java/CombatView.java) projects public combat information. [Explorer](bridge/explore.py) chooses steps and [planner tests](tests/test_explore.py) check routing and stops.
 - [CombatController](bridge/combat.py) consumes public snapshots and action masks. See [unit tests](tests/test_combat.py), [real combat regression](tests/live_combat.py) and the [30-turn Windows record](docs/PHASE4_RUN.md).
 - [client.py](bridge/client.py) builds and launches a private JVM. [demo.py](bridge/demo.py) runs the one-turn acceptance sequence.
 - [README.md](README.md) gives the Windows quick start. [Bridge guard tests](tests/test_bridge_config.py) and [live integration tests](tests/live_bridge.py) protect this milestone. LICENSE remains unchanged.
@@ -118,9 +118,13 @@ Ran both suites, bridge.explore --show and bridge.combat --show --max-actions 30
 
 Final Windows Python 3.14 validation passed 21 unit and 7 integration tests. The strengthened live regression rejected forged coordinates and expired handles without cost, recorded rat defeats at ticks 5 and 8, HP 20 to 19 at tick 6, 2 XP and exploration resumption on tick 9. The exploration-only regression stopped on sight at tick 19. Game and personal profile SHA-256 hashes and write times matched. Ran git diff --check, git diff --cached --check, git commit, git push origin spd-ai-windows, git rev-parse HEAD and git ls-remote for both branches per milestone.
 
+### Phase 5A · Collection
+
+Added bridge/java/InventoryView.java, bridge/survival.py, tests/live_survival.py and docs/SURVIVAL.md. Updated Java Bridge, FloorView, StepActions, Python memory and combat, FloorViewTest, live_bridge, README, both interface specs and this handover. Ran both suites (21 unit, 8 live passed), bridge.demo, and reran live_projection after adding trap, capacity and stacked heap tests. The live collection regression verified scroll of RAIDO from 0 to 1. In bridge.survival --show --max-actions 48 the Rogue defeated three enemies, collected a scroll of identify at tick 25 and KAUNAN at 35 (+1 each), then reached the action limit.
+
 ## Current work
 
-Phase 4A–4C verified on Windows. The next proposed milestone is Phase 5A, visible loose item pickup and public inventory confirmation during autonomous exploration.
+Phase 5A verified. Next implement public gear evaluation and safe equipment actions.
 
 ## Pending work
 
@@ -135,7 +139,7 @@ Version pinning keeps source references reproducible. A separate launcher should
 - Memory lasts for a client session. No real stair traversal or saved-run reload yet. Official generated Halls fixtures test entrance decisions only. Boss phase changes are source-reviewed. No full Halls playthrough or torch-use action was tested. The tests separately exercise the actual Light buff. Remote vision is conservatively filtered. Java still scans floor-sized arrays.
 
 - Rats and snakes only. The controller can take heavy damage against snakes. No surprise-attack routing. Public HP deltas are net turn changes. Unchanged health bands cannot distinguish a miss from mitigation. Limits and unsupported prompts stop the demo. Natural layouts can vary, and the live combat test allows four disposable runs.
-- Floor 1 supports WAIT, ordinary steps, doors and limited adjacent melee. Other enemies, ranged attacks, bosses and Rogue abilities are unsupported. Objects, stairs and secret passages can block routes. A frontier stop does not mean the floor is cleared. Custom seeds require victory on release builds and are disabled in this bridge. JDK 25 printed LWJGL JNI warnings. Prefer the tested Microsoft JDK 17.
+- Floor 1 supports WAIT, ordinary steps, doors, loose pickup and limited adjacent melee. Other enemies, ranged attacks, bosses and Rogue abilities are unsupported. Objects, stairs and secret passages can block routes. A frontier stop does not mean the floor is cleared. Custom seeds require victory on release builds and are disabled in this bridge. JDK 25 printed LWJGL JNI warnings. Prefer the tested Microsoft JDK 17.
 - Source and screenshot details are static evidence. Confirm cloak billing, overlapping recharge, decoy self-targeting and timing in a Windows run. Cached Rations minimum depths compute to 2/4/6 despite the comment saying 2/4/7.
 - No tested ML dependency set, action capacity, training schedule, reward calibration or benchmark. Keep original repository and upstream licensing separate when planning distribution.
 
@@ -159,9 +163,10 @@ Get-Item "$win\Shattered Pixel Dungeon.exe", "$win\app\core-4.0.3.jar", "$win\ap
 Get-ChildItem $pics -File
 ```
 
-The source tree and screenshots are reference inputs. The demo needs the Windows package, a working desktop graphics context, an earned Rogue badge and JDK 17. Use `$env:SPD_AI_JDK` for an explicit JDK root. By default the client prefers Microsoft JDK 17 and falls back to javac on PATH. Each launch compiles in a fresh temporary directory. Run from the repository root. The first command shows combat and the second shows exploration only. The original WAIT regression is also available.
+The source tree and screenshots are reference inputs. The demo needs the Windows package, a working desktop graphics context, an earned Rogue badge and JDK 17. Use `$env:SPD_AI_JDK` for an explicit JDK root. By default the client prefers Microsoft JDK 17 and falls back to javac on PATH. Each launch compiles in a fresh temporary directory. Run from the repository root. Run survival for loot and combat, combat for fighting only during exploration or explore to stop on sight. The original WAIT regression is also available.
 
 ```powershell
+.\.venv\Scripts\python.exe -B -m bridge.survival --show --max-actions 48
 .\.venv\Scripts\python.exe -B -m bridge.combat --show --max-actions 30
 .\.venv\Scripts\python.exe -B -m bridge.explore --show
 .\.venv\Scripts\python.exe -B -m bridge.explore
@@ -190,8 +195,8 @@ Keep the normal game closed during live tests. The suite compares SHA-256 and la
 ## Next steps
 
 1. Re-run both suites and preserve the stop-on-sight and combat commands as separate regressions.
-2. For Phase 5A inspect Hero.handle, pickup resolution, Heap and displayed inventory titles. Design one revision-bound action for a visible loose item.
-3. Test hidden contents, stale item references, inventory constraints and prompt stops. On a real Rogue run show a pickup, verify the displayed inventory change and resume play.
+2. Project public equipment details and demonstrate changing gear without injecting items.
+3. Implement conservative food and healing decisions. Verify real consumption and continued play.
 4. Cover stairs, equipment, Rogue abilities, end states and fixed progression. Freeze acquisition order and interface versions before Gymnasium or training work.
 
 ## Agent handover protocol

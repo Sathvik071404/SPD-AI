@@ -1,6 +1,6 @@
 # Agent actions and masking · proposed v1
 
-Applies only to the [Windows bridge](GAME_ADAPTER_SPEC.md) and [fixed build](../config/rogue_build.json). Phase 4B implements WAIT, MOVE, OPEN_DOOR and ATTACK. Other rows are future requirements and are rejected by the current adapter. References use the [mechanics source root](ROGUE_MECHANICS_SPEC.md). H means `actors/hero/Hero.java`.
+Applies only to the [Windows bridge](GAME_ADAPTER_SPEC.md) and [fixed build](../config/rogue_build.json). Phase 5 implements WAIT, MOVE, OPEN_DOOR, ATTACK and PICK_UP. See [survival](SURVIVAL.md) for the implemented subset. Other rows are future requirements and are rejected by the current adapter. References use the [mechanics source root](ROGUE_MECHANICS_SPEC.md). H means `actors/hero/Hero.java`.
 
 ## One input per decision
 

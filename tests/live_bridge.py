@@ -36,7 +36,7 @@ class LiveBridgeTest(unittest.TestCase):
             self.assertIs(initial["mask"][0], True)
             obs = initial["observation"]
             self.assertEqual(set(obs), {"elapsed_ticks", "player", "rogue", "cells", "entities", "vision",
-                                        "branch", "revision"})
+                                        "branch", "revision", "inventory"})
             self.assertEqual(obs["revision"], 0)
             self.assertEqual(obs["branch"], 0)
             self.assertEqual(obs["vision"], {"view_distance": 8, "sense_distance": 1,
@@ -109,11 +109,11 @@ class LiveBridgeTest(unittest.TestCase):
     def test_adjacent_movement(self):
         with GameClient() as game:
             start = game.reset_game()
-            options = start["candidates"][1:]
+            options = start["candidates"][1:9]
             self.assertEqual([a["params"]["cell"] for a in options],
                              [[x, y] for y in (-1, 0, 1) for x in (-1, 0, 1) if x or y])
-            self.assertEqual(len(start["mask"]), 9)
-            step = next(a for a, ok in zip(options, start["mask"][1:]) if ok)
+            self.assertGreaterEqual(len(start["mask"]), 9)
+            step = next(a for a, ok in zip(options, start["mask"][1:9]) if ok)
             for params in ({"cell": [-2, 0]}, step["params"] | {"extra": 0}):
                 with self.assertRaisesRegex(BridgeError, "invalid_action"):
                     game.perform_action({"id": "MOVE", "params": params})

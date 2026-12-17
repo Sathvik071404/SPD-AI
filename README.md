@@ -2,6 +2,10 @@
 
 Windows desktop bridge for a fixed Rogue → Assassin → Smoke Bomb player in Shattered Pixel Dungeon 4.0.3. The `spd-ai-windows` branch runs autonomous floor 1 exploration with optional melee combat. `main` preserves the Phase 1 specifications.
 
+## Watch the Rogue collect loot
+
+From an initialized Windows environment run `.\.venv\Scripts\python.exe -B -m bridge.survival --show --max-actions 80`. Watch the pickup labels and verified inventory changes. See [survival](docs/SURVIVAL.md).
+
 ## Watch the Rogue explore and fight
 
 Use Windows Python 3.14, JDK 17, a working desktop graphics session and the [official Windows 4.0.3 release](https://github.com/00-Evan/shattered-pixel-dungeon/releases/tag/v4.0.3). Extract the package to `$HOME\Downloads\ShatteredPD-v4.0.3-Windows` or provide the extracted directory with `--game`. The normal desktop profile must already have earned the Rogue unlock.
@@ -28,11 +32,11 @@ To stop at the first enemy sighting, use the original command.
 
 Python starts the official game in a disposable profile. The Rogue chooses a route toward doors and the edge of the known map. Watch the steps in the game window and follow the coordinates, clock, known cell count and HP in PowerShell. The window stays open for four seconds at the end. Omit `--show` to hide it. Set `$env:SPD_AI_JDK` to the JDK root if needed.
 
-The explorer stops when an enemy appears, a step is blocked, no suitable route remains, the game ends or the step limit is reached. Use `--max-steps 20` to shorten the default 80-step budget. Each dungeon is random. In one Windows demonstration the Rogue opened doors on steps 4 and 18, expanded its map from 81 to 204 cells and stopped next to a marsupial rat. The separate attack interface supports ordinary adjacent melee. Loot collection remains future work.
+The explorer stops when an enemy appears, a step is blocked, no suitable route remains, the game ends or the step limit is reached. Use `--max-steps 20` to shorten the default 80-step budget. Each dungeon is random. In one Windows demonstration the Rogue opened doors on steps 4 and 18, expanded its map from 81 to 204 cells and stopped next to a marsupial rat. The separate attack interface supports ordinary adjacent melee.
 
 To repeat the original one-turn test instead, run `.\.venv\Scripts\python.exe -B -m bridge.demo --show`. It checks two identical reads followed by a single WAIT.
 
-Only a copy of the earned badge file enters the worker. No save slot or game binary is edited in the original installation. The game currently accepts WAIT, MOVE, OPEN_DOOR and ATTACK. No model has been trained.
+Only a copy of the earned badge file enters the worker. No save slot or game binary is edited in the original installation. The game currently accepts WAIT, MOVE, OPEN_DOOR, ATTACK and PICK_UP. No model has been trained.
 
 ## Run tests
 

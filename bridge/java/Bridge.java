@@ -30,6 +30,7 @@ public final class Bridge extends WindowsGame {
     private record FloorKey(int depth, int branch) {}
     private final java.util.Map<FloorKey, FloorView> floors = new java.util.HashMap<>();
     private int destination = -1;
+    private JSONObject pickup;
     private Signal.Listener<String> defeatListener;
     private volatile boolean defeated;
     private boolean advancing;
@@ -111,10 +112,21 @@ public final class Bridge extends WindowsGame {
         if (advancing) {
             if (snapshot != null) revision++;
             lastTick = tick;
+            JSONObject previous = snapshot;
             snapshot = observe(hero, tick);
             String outcome = destination < 0 || hero.pos == destination ? "applied" : "blocked";
             destination = -1;
-            reply(null, revision == 0 ? snapshot : new JSONObject(snapshot.toString()).put("outcome", outcome));
+            JSONObject result = new JSONObject(snapshot.toString());
+            if (pickup != null) {
+                int delta = InventoryView.total(snapshot.getJSONObject("observation").getJSONObject("inventory"), pickup)
+                        - InventoryView.total(previous.getJSONObject("observation").getJSONObject("inventory"), pickup);
+                boolean collected = outcome.equals("applied") && delta == pickup.getInt("count");
+                result.put("pickup", new JSONObject().put("label", pickup.getString("label"))
+                        .put("delta", delta).put("verified", collected));
+                if (!collected) outcome = "blocked";
+                pickup = null;
+            }
+            reply(null, revision == 0 ? snapshot : result.put("outcome", outcome));
         } else if (tick != lastTick) {
             reject("unexpected_progress");
         } else {
@@ -172,6 +184,15 @@ public final class Bridge extends WindowsGame {
         }
         JSONArray xy = action.getJSONObject("params").getJSONArray("cell");
         destination = origin + xy.getInt(0) + xy.getInt(1) * Dungeon.level.width();
+        if (action.getString("id").equals("PICK_UP")) {
+            for (Object value : snapshot.getJSONObject("observation").getJSONArray("cells")) {
+                JSONObject tile = (JSONObject) value;
+                if (tile.getJSONArray("cell").similar(xy)) pickup = tile.getJSONObject("loot");
+            }
+            if (hero.handle(destination) && hero.curAction instanceof HeroAction.PickUp) hero.next();
+            else hero.interrupt();
+            return;
+        }
         // Match directional input. Never submit a pickup, attack or transition as a step.
         if (hero.handle(destination) && hero.curAction instanceof HeroAction.Move) {
             hero.next();
@@ -230,6 +251,7 @@ public final class Bridge extends WindowsGame {
         }
         JSONObject observation = new JSONObject().put("player", player).put("rogue", rogue)
                 .put("elapsed_ticks", tick).put("branch", Dungeon.branch).put("revision", revision);
+        observation.put("inventory", InventoryView.read(hero, revision));
         Vision vision = Vision.read(hero);
         observation.put("vision", vision.json());
         floor.append(observation, Dungeon.level, vision.local(Dungeon.level, hero.pos), hero.mindVisionEnemies);

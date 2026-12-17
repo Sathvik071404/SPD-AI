@@ -45,10 +45,12 @@ final class StepActions {
                         && !occupied.contains(target));
             }
         }
+        boolean threatened = false;
         // Preserve WAIT and the eight movement slots. Append one choice per public hostile.
         for (Object value : obs.getJSONArray("entities")) {
             JSONObject enemy = (JSONObject) value;
             if (!"enemy".equals(enemy.optString("kind"))) continue;
+            threatened = true;
             Cell target = Cell.of(enemy);
             int distance = Math.max(Math.abs(here.x - target.x), Math.abs(here.y - target.y));
             JSONObject params = new JSONObject().put("entity", enemy.getString("handle"))
@@ -57,6 +59,21 @@ final class StepActions {
             String type = enemy.getString("type");
             mask.put(distance == 1 && visible.containsKey(target) && !player.getBoolean("charmed")
                     && (type.equals("rat") || type.equals("snake")));
+        }
+        for (Object value : obs.getJSONArray("cells")) {
+            JSONObject tile = (JSONObject) value;
+            if (!tile.getBoolean("visible") || !tile.has("loot") || !obs.has("inventory")) continue;
+            String category = tile.getJSONObject("loot").getString("category");
+            if (category.equals("other")) continue;
+            Cell target = Cell.of(tile);
+            boolean space = category.equals("gold") || category.equals("key")
+                    || obs.getJSONObject("inventory").getInt("free_slots") > 0;
+            actions.put(new JSONObject().put("id", "PICK_UP")
+                    .put("params", new JSONObject().put("cell", tile.getJSONArray("cell"))));
+            mask.put(space && !threatened && !occupied.contains(target)
+                    && tile.getBoolean("walkable") && !tile.has("plant") && !tile.has("trap")
+                    && !tile.has("container") && (here.equals(target) || (!player.getBoolean("rooted")
+                    && Math.max(Math.abs(here.x - target.x), Math.abs(here.y - target.y)) == 1)));
         }
         return snapshot.put("candidates", actions).put("mask", mask);
     }
