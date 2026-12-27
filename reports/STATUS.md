@@ -106,3 +106,15 @@ Run 2 (`--generations 6 --pop-size 6 --elites 2 --matches 3 --workers 4 --max-st
 ## Resume audit
 
 The local tournament_v8_local.jsonl ends at generation 30. Generation 25 promoted g24_m3 with 12 valid benchmark episodes, zero victories, mean depth 2.58, return -0.791, 117 defeats counted and zero evaluation faults. Generation 29 recorded maximum depth 5. Generation 30 had a timeout. This does not verify Goo's defeat. Kaggle's kernel was running on first check. 34 unit and two focused integrations passed. The extra Rogue action fixture passed alongside shop, projection and vision checks.
+
+## v10 launch
+
+Started a separate local two-worker continuation with v9 weights and a 1,000-input per-floor cap. The 12-game baseline completed with no faults, no budget stops, zero wins, mean depth 2.50, mean return -0.721 and 146 confirmed defeats. Generation 1 completed six games and 1,062 training inputs. The challenger survived selection with a maximum depth of 3. The candidate file initially contains the baseline. Check promoted_champion in the log before claiming a new champion. The prior private Kaggle job remained RUNNING at the last query and is separate from this experiment.
+
+~~~powershell
+.\.venv\Scripts\python.exe -B -m bridge.evolve --init checkpoints/v9_guides.pt --pop-dir checkpoints/pop_v10 --champion checkpoints/v10_candidate.pt --log checkpoints/tournament_v10.jsonl --generations 10 --pop-size 2 --elites 1 --matches 3 --workers 2 --max-steps 4000 --eval-steps 1000 --eval-every 5 --sigma 0.025 --seed 101227
+Get-Content checkpoints\v10.stdout -Tail 2
+Get-Content checkpoints\v10.stderr -Tail 5
+~~~
+
+These are launch arguments for the existing job. Do not start a duplicate. Use a fresh population and separate log for any further run.

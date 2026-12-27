@@ -290,3 +290,7 @@ Preserved the local v8 branch changes in bridge/{benchmark,client,policy,train,e
 ### v9 guide trial
 
 Changed bridge/{benchmark,train,evolve,policy}.py, bridge/java/BossActions.java and tests/{test_policy_train,test_integrity_audit}.py. Added bridge/compare.py, knowledge/guide_training.json and three reports/logs JSONL files. Ran three two-player generations, 12-seed paired checks and a paired retry. See reports/STATUS.md for commands, scores, caveats and checkpoint hashes. The unit suite passed 37 tests and four focused integrations passed. Next check the existing private Kaggle job, compare its output if complete, diagnose DFG-HJK-LZX timeouts and the ZXC-VBN-MAS floor 1 stall. Repeat matched evaluation on fresh seeds before promoting. Natural Goo animation detection, quests, resurrection, alchemy and the full victory path still need testing or implementation.
+
+### v10 continuation
+
+Started bridge.evolve from v9_guides.pt via hidden PowerShell Start-Process, PID 22492 at launch. The exact arguments are in reports/STATUS.md. Verified the 12-seed baseline and generation 1. Check checkpoints/v10.stdout, v10.stderr and tournament_v10.jsonl before resuming. Zero wins at launch. Avoid duplicate workers and preserve both earlier checkpoints.
