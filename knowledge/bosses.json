@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "game": "4.0.3",
+  "sources": [
+    {
+      "id": "official",
+      "url": "https://github.com/00-Evan/shattered-pixel-dungeon/tree/0fbf411d7e785c4cd99e2459d5361e2c534d65f6/core/src/main/java/com/shatteredpixel/shatteredpixeldungeon",
+      "scope": "Pinned code 932, normal descent without challenges. Each refs entry points to a Java file and methods under this root. Facts come from static review. Phase names describe mechanics, never a live phase field. No Windows boss playtest."
+    },
+    {
+      "id": "contract",
+      "url": "../docs/GAME_ADAPTER_SPEC.md",
+      "scope": "Study notes only. Observe and proposal_features describe possible player cues, including effects that need new Windows UI validation. Missing cues stay unknown. Rank only current enabled attempts. No private counters, hidden targets, map queries or RNG. Use only confirmed game win or irreversible loss for terminal reward. All intermediate rewards are zero."
+    },
+    {
+      "id": "wiki_yog",
+      "url": "https://wikiwiki.jp/spd/%E3%83%A8%E3%82%B0%EF%BC%9D%E3%82%BC%E3%83%BC%E3%83%B4%E3%82%A1",
+      "scope": "Japanese Shattered Pixel Dungeon Wiki, Yog-Dzewa. Community reference on fist separation, summons and beam avoidance. Version varies. The pinned source governs."
+    },
+    {
+      "id": "players",
+      "url": "https://www.reddit.com/r/ShatteredPD/comments/1x1qzjp/is_there_a_guide_about_bosses_what_the_best_way/",
+      "scope": "Player suggestions about dry ground, ranged options, pylons and positioning. Mixed settings. The claim about eyes and scorpios from surviving spawners applies only to stronger bosses in this pin."
+    },
+    {
+      "id": "rogue_video",
+      "url": "https://www.youtube.com/watch?v=yuSXRWYiwL4",
+      "scope": "_Rivlin_, Rogue nine-challenge speedrun, 3.2.5. Description and chapter metadata only, Demon Halls at 43:33. Footage unviewed. Different rules and version, no mechanics or performance claims imported."
+    },
+    {
+      "id": "yog_video",
+      "url": "https://www.youtube.com/watch?v=w60O44tbNCk",
+      "scope": "Roguelikes Pixels, Gladiator nine-challenge run, 1.4 beta. Description lists Yog at 16:01. Footage unviewed. Historical comparison only, unrelated build."
+    }
+  ],
+  "entries": [
+    {
+      "id": "goo",
+      "depth": 5,
+      "facts": [
+        "Goo heals while wounded and grounded in water. Its attacks can inflict Ooze. Grounded water contact washes Ooze off the hero on effect processing, possibly after damage.",
+        "The pump warning precedes a stronger attack reaching up to two cells with clear trajectories both ways. Movement toward or away from a target cancels the buildup.",
+        "At half health or below Goo becomes more dangerous and charges more often. Recovery above half can reverse this. Defeat releases the seal and drops the worn key for the locked exit."
+      ],
+      "observe": ["Visible Goo and water", "Pump warning or animation", "Enrage or recovery cue", "Ooze icon", "Shown worn key and exit lock"],
+      "strategy": "Fight on dry ground near an escape lane. On a pump warning, move beyond two cells or around solid cover. Use water for cleansing without inviting a long fight there. Verify key collection and unlock before descent.",
+      "proposal_features": ["distance_after_step", "known_dry_exit_steps", "visible_cover", "ooze_active", "matching_key_shown"],
+      "reward": "Zero for pump cancellation, recovery and defeat. A confirmed unlock is a progress metric only.",
+      "refs": [
+        "actors/mobs/Goo.java: act, attackProc, doAttack, canAttack, getCloser, getFurther, damage, damageRoll, die",
+        "actors/buffs/Ooze.java: act",
+        "levels/rooms/sewerboss/SewerBossExitRoom.java: paint",
+        "actors/hero/Hero.java: actUnlock, onOperateComplete"
+      ],
+      "source_ids": ["official", "contract", "players"]
+    },
+    {
+      "id": "tengu",
+      "depth": 10,
+      "facts": [
+        "A floor-specific iron key opens the cell door. Tengu attacks along projectile paths and relocates at damage thresholds. Jumps in the first room replace the dart trap layout. The markings fade.",
+        "At half health the cell fight pauses and Tengu disappears. Moving into the next area triggers the arena. The level rebuilds on the same depth and relocates the hero at the end.",
+        "Arena hazards include a countdown bomb with a two-step blast through open cells, advancing fire and alternating diagonal or cardinal shock patterns. The devices cannot be collected.",
+        "Defeat drops Tengu's Mask for a hero without a subclass. Wearing it opens a separate choice."
+      ],
+      "observe": ["Displayed key and lock", "Currently rendered trap markings and their age", "Public arena change", "Visible countdown, fire and shock warnings", "Mask in inventory and subclass prompt"],
+      "strategy": "Prefer a legal ranged attempt over crossing uncertain tiles. Remember only markings actually shown, discard older patterns after a witnessed replacement, and invalidate stale routes on a visible rebuild. Avoid imminent hazards before closing. Confirm the mask and choose Assassin only.",
+      "proposal_features": ["known_clear_path", "observed_pattern_age", "hazard_free_adjacent_steps", "ranged_attempt_available", "arena_change_seen", "assassin_option_shown"],
+      "reward": "Zero for disappearance, layout changes, attacks and mask prompts. Only the actual subclass confirms progression.",
+      "refs": [
+        "levels/PrisonBossLevel.java: createItems, setMapStart, progress, occupyCell, placeTrapsInTenguCell, cleanTenguCell",
+        "actors/mobs/Tengu.java: canAttack, damage, jump, useAbility, BombAbility.act, FireAbility.act, ShockerAbility.act, die",
+        "items/TengusMask.java: execute, choose"
+      ],
+      "source_ids": ["official", "contract", "players"]
+    },
+    {
+      "id": "dm_300",
+      "depth": 15,
+      "facts": [
+        "DM-300 vents toxic gas and can knock the hero back before a delayed rockfall that may paralyze. It can gain a shield while crossing inactive wires.",
+        "At two-thirds and one-third health it activates a pylon, becomes invulnerable, moves faster and can drill through some rock. Inactive pylons resist damage. Each active pylon shocks a rotating pair of opposite neighbors.",
+        "Destroying the active pylon ends that charge. After the second pylon, electricity on water and conductive flooring persists into the last fight."
+      ],
+      "observe": ["Public charge announcement", "Active pylon appearance or inspection", "Visible spark direction and floor electricity", "Gas, rock warnings and actual displacement"],
+      "strategy": "Leave marked cells and gas first. During charge, use only visible spark direction as a search hint. Attack a freshly seen active pylon and avoid exposed floor. Recheck the new terrain, charge message and hazards before returning to DM-300.",
+      "proposal_features": ["visible_energy_on_route", "unmarked_exits", "current_charge_cue", "active_pylon_in_sight", "ranged_attempt_available"],
+      "reward": "Zero for charges and pylon attacks. Track a visible loss of charge once per event without crediting unseen kills.",
+      "refs": [
+        "actors/mobs/DM300.java: ventGas, dropRocks, FallingRockBuff.affectChar, move, damage, supercharge, speed, getCloser, loseSupercharge",
+        "actors/mobs/Pylon.java: act, description, isInvulnerable, die",
+        "levels/CavesBossLevel.java: activatePylon, eliminatePylon, PylonEnergy.evolve, PylonEnergy.DIRECTED_SPARKS"
+      ],
+      "source_ids": ["official", "contract", "players"]
+    },
+    {
+      "id": "dwarf_king",
+      "depth": 20,
+      "facts": [
+        "The King of Dwarves starts mobile. He can summon subjects, share damage with them through Life Link and move a subject next to his opponent.",
+        "He retreats to the throne and becomes immune to ordinary damage. Three announced waves of subjects follow. Defeating wave subjects drains his barrier. Standing on a blocked summoning site can cause damage.",
+        "After the barrier breaks he fights again, summons rapidly and defers incoming damage over time. His crown requires worn armor for the ability choice."
+      ],
+      "observe": ["Life Link or teleport effect", "Throne and invulnerability cues", "Wave announcement, summon effects and visible subjects", "Enrage and deferred damage feedback", "Worn armor, crown and ability prompt"],
+      "strategy": "Keep a route around the crowd. During the barrier, focus exposed warlocks and finish ghoul groups. After enrage, damage the king and disengage when crowded while delayed damage resolves. Confirm defeat, wear the crown with armor equipped and choose Smoke Bomb only.",
+      "proposal_features": ["visible_subject_count", "warlock_line_exposure", "escape_steps", "public_invulnerability_cue", "deferred_damage_cue", "smoke_bomb_option_shown"],
+      "reward": "Zero for summoned enemies, deferred damage and prompts. Confirm the actual ability before recording a build milestone.",
+      "refs": [
+        "actors/mobs/DwarfKing.java: act, lifeLinkSubject, teleportSubject, isInvulnerable, damage, Summoning.act, KingDamager.detach, die",
+        "actors/mobs/Warlock.java: zap",
+        "actors/mobs/Ghoul.java: die",
+        "items/KingsCrown.java: execute, upgradeArmor"
+      ],
+      "source_ids": ["official", "contract", "players"]
+    },
+    {
+      "id": "yog_dzewa",
+      "depth": 25,
+      "facts": [
+        "The stationary eye warns along beam paths that continue through terrain. Invisibility does not prevent targeting. Fire is delayed while the hero is rooted. Surviving demon spawners change the normal summon mix from larvae toward ripper demons.",
+        "Three successive damage thresholds each bring one fist and reduce ordinary unlit sight. Yog is protected while a fist lives. Fists are protected within four cells of Yog. Their order varies.",
+        "After the last fist falls, summons surge and beams accelerate. Defeat opens the route to the Amulet. Victory requires the game's separate win outcome."
+      ],
+      "fists": [
+        {"id": "burning", "fact": "Fire spreads around the fist and its target. Water evaporates.", "strategy": "Keep a clear escape lane and recheck water after each action."},
+        {"id": "soiled", "fact": "Can root the hero. Nearby tall and furrowed grass reduces incoming damage. Burning does no direct damage to it.", "strategy": "Move the fight away from thick grass and preserve ways out of beam lines."},
+        {"id": "rotting", "fact": "Heals in water, uses toxic gas and Ooze, and converts ordinary damage to bleeding.", "strategy": "Lure onto dry ground, avoid gas and give bleeding time to work."},
+        {"id": "rusted", "fact": "Defers damage, hits hard in melee and can cripple at range.", "strategy": "Build delayed damage while maintaining an escape route."},
+        {"id": "bright", "fact": "Rays can blind. A surviving half-health crossing triggers blindness and relocation. Death can also blind.", "strategy": "Close safely and reacquire visually after a disappearance."},
+        {"id": "dark", "fact": "Bolts weaken Light. A surviving half-health crossing removes Light and relocates the fist. Death also strips Light.", "strategy": "Recheck sight, displayed Light and accessible torches before pursuing."}
+      ],
+      "observe": ["Locally rendered beam markers", "Rooted and Light indicators", "Visible fist label and position", "Previously seen stationary eye position", "Invulnerability warning", "Displayed exit and confirmed game outcome"],
+      "strategy": "Step off every marked line even while invisible. Draw a visible fist beyond four cells of the observed eye before committing attacks. Reassess vision after each warning. In the final rush prioritize safe access to Yog over clearing every summon.",
+      "proposal_features": ["off_beam_steps", "rooted", "known_eye_to_visible_fist_distance", "current_sight", "light_remaining_shown", "adjacent_threats", "safe_approach_steps"],
+      "reward": "Zero for summons, fist events, Yog defeat or obtaining the Amulet. Award terminal success only for confirmed victory. Truncation and a pending revival are never losses.",
+      "refs": [
+        "actors/mobs/YogDzewa.java: summon initializers at lines 107-151, act, damage, isInvulnerable, processFistDeath, updateVisibility, die",
+        "actors/mobs/YogFist.java: isNearYog, isInvulnerable, BurningFist.act, BurningFist.zap, SoiledFist.damage, SoiledFist.zap, RottingFist.act, RottingFist.damage, RottingFist.zap, RottingFist.attackProc, RustedFist.damage, RustedFist.zap, BrightFist.zap, BrightFist.damage, DarkFist.zap, DarkFist.damage",
+        "levels/HallsBossLevel.java: seal, unseal",
+        "scenes/AmuletScene.java: create",
+        "Dungeon.java: win"
+      ],
+      "source_ids": ["official", "contract", "wiki_yog", "players"]
+    }
+  ]
+}

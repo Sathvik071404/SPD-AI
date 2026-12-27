@@ -1,0 +1,224 @@
+{
+  "version": 1,
+  "game": "4.0.3",
+  "sources": [
+    {
+      "id": "official",
+      "url": "https://github.com/00-Evan/shattered-pixel-dungeon/tree/0fbf411d7e785c4cd99e2459d5361e2c534d65f6/core/src/main/java/com/shatteredpixel/shatteredpixeldungeon",
+      "scope": "4.0.3 release source. Java refs are relative to this package. Facts assume an ordinary unchallenged Rogue. Proposed features, strategies and rewards require public UI data and Windows checks."
+    },
+    {
+      "id": "contract",
+      "url": "../docs/GAME_ADAPTER_SPEC.md",
+      "scope": "Study cues require Windows UI checks. Missing cues stay unknown. Strategies rank enabled attempts only. Rewards are experiments against the terminal-only baseline. Count each acknowledged public transition once. Carry caps and firsts across revisits for the entire episode. Replays, waits, prompt loops, post-game revelations and faults earn no bonus."
+    },
+    {
+      "id": "patch",
+      "url": "https://github.com/00-Evan/shattered-pixel-dungeon/blob/0fbf411d7e785c4cd99e2459d5361e2c534d65f6/core/src/main/java/com/shatteredpixel/shatteredpixeldungeon/ui/changelist/v4_X_Changes.java#L87-L177",
+      "scope": "4.0.3 release notes. Check older recommendations against the current Imp quest, artifact restrictions and ring bonuses."
+    },
+    {
+      "id": "deduction",
+      "url": "https://www.reddit.com/r/ShatteredPD/comments/1phnibp/",
+      "scope": "Potions and scrolls, identification strategies. Players use room clues and alchemy. A candidate appearance remains uncertain until confirmed."
+    },
+    {
+      "id": "alchemy",
+      "url": "https://www.reddit.com/r/ShatteredPD/comments/16bn7qi/",
+      "scope": "Nine-challenge resource and routing advice. Alchemy and route economy are test ideas. Challenge-specific loadouts do not transfer directly."
+    },
+    {
+      "id": "streaks",
+      "url": "https://www.reddit.com/r/ShatteredPD/comments/1usz0ce/how_often_are_you_completing_runs/",
+      "scope": "How often are you completing runs? High win rates are self-reported across mixed challenges and abandoned runs. No performance baseline can be inferred."
+    },
+    {
+      "id": "early",
+      "url": "https://www.reddit.com/r/ShatteredPD/comments/1unx9s8/",
+      "scope": "Early upgrade decisions. Compare saving scrolls with spending one to get past a difficult early floor."
+    },
+    {
+      "id": "wiki_light",
+      "url": "https://wikiwiki.jp/spd/%E7%99%BA%E5%85%89",
+      "scope": "Shattered Pixel Dungeon Wiki, Light. Japanese community wiki lists the nominal torch duration."
+    },
+    {
+      "id": "route",
+      "url": "https://www.speedrun.com/shpd/guides/h39dc",
+      "scope": "SodaPuffin, Shattered Pixel Dungeon quick guide. Historical speedrun guide. Its Demon Levels start at 22 and it mentions an armor kit. In 4.0.3 the Halls begin at 21 and the Crown upgrades armor. Keep only the hypothesis about limiting costly detours."
+    }
+  ],
+  "entries": [
+    {
+      "id": "food_and_cached_rations",
+      "facts": [
+        "Starvation damages the hero and stops ordinary HP regeneration.",
+        "A ration supplies 300 base food and normally costs three ticks.",
+        "Mystical Meal +1 shortens eating to one tick and requests three ticks of artifact recharge.",
+        "A Supply Ration gives 200 base food, up to 5 HP and one cloak charge up to capacity.",
+        "Its use is instant with Mystical Meal.",
+        "Cached Rations +2 permits up to three drops.",
+        "Earliest eligible depths are 2/4/6 despite the comment saying 2/4/7."
+      ],
+      "observe": ["hunger category", "HP deficit", "visible enemies", "food type and quantity", "cloak headroom", "actual ranks"],
+      "strategy": "Compare saving food while healthy with eating before a dangerous route. Favor a Supply Ration when both HP and cloak have room. Never assume a chest contains food.",
+      "proposal_features": ["hunger_band", "hp_deficit", "known_food_count", "cloak_headroom", "food_time_shown"],
+      "reward": "Try a cost of 0.00002 per elapsed tick between two publicly starving decisions, capped at 0.002 per branch and floor. No payout for eating or cycling hunger states.",
+      "refs": [
+        "actors/buffs/Hunger.java: act",
+        "actors/buffs/Regeneration.java: act",
+        "items/food/Food.java: eatingTime, satisfy",
+        "items/food/SupplyRation.java: eatingTime, satisfy",
+        "actors/hero/Talent.java: onFoodEaten",
+        "levels/RegularLevel.java: createItems",
+        "items/artifacts/CloakOfShadows.java: directCharge"
+      ],
+      "source_ids": ["official", "contract", "alchemy"]
+    },
+    {
+      "id": "healing_and_dew",
+      "facts": [
+        "Healing cures ailments including poison and bleeding, then schedules a recovery budget of floor(0.8 × max HP + 14).",
+        "The waterskin chooses the number of drops.",
+        "Ordinary dew heals a rounded 5% of max HP per drop combined, capped by missing HP.",
+        "A Vial of Blood can delay a multi-drop heal."
+      ],
+      "observe": ["current HP and maximum", "healing indicator", "visible ailments", "known healing supplies", "dew count", "visible escape options"],
+      "strategy": "Compare known healing before sustained damage with dew for a smaller deficit. Check ongoing recovery and escape options before spending another dose. High player win rates are anecdotal.",
+      "proposal_features": ["hp_fraction", "healing_active", "visible_ailments", "dew_count", "escape_steps"],
+      "reward": "Use the shared net HP loss cost. No positive reward for healing, resource use, recovering lost HP or waiting.",
+      "refs": [
+        "items/potions/PotionOfHealing.java: apply, heal, cure",
+        "items/Waterskin.java: execute",
+        "items/Dewdrop.java: consumeDew"
+      ],
+      "source_ids": ["official", "contract", "streaks"]
+    },
+    {
+      "id": "identification_clues",
+      "facts": [
+        "Room generation requests matching supplies.",
+        "Barricade storage pairs with Liquid Flame, magical fire with Frost, trap rooms with Levitation, piranha pools with Invisibility, gas rooms with Purity and sentries with Haste.",
+        "The Rogue recognizes Invisibility and Magic Mapping from the start.",
+        "A correct Stone of Intuition guess identifies a potion or scroll. For a ring it reveals only the type.",
+        "Identify normally reveals a selected item, with exceptions such as Shard of Oblivion."
+      ],
+      "observe": ["observed room cues", "pickup floor and appearance", "duplicate counts", "confirmed type knowledge", "known level and curse separately"],
+      "strategy": "Use clues to prioritize identification or reserve a possible solution. Keep hypotheses separate from confirmed labels. Do not drink, enable a verb or disclose an identity based on a deduction.",
+      "proposal_features": ["appearance_count", "observed_puzzle_cue", "known_identity", "level_known", "curse_known"],
+      "reward": "Try +0.0005 for each first confirmed potion or scroll identity acquired through a successful action, capped at ten per episode. Exclude starting knowledge, guesses, duplicate stacks and terminal identification.",
+      "refs": [
+        "actors/hero/HeroClass.java: initRogue",
+        "items/potions/Potion.java: isKnown",
+        "items/scrolls/Scroll.java: isKnown",
+        "levels/rooms/special/StorageRoom.java: paint",
+        "levels/rooms/special/MagicalFireRoom.java: paint",
+        "levels/rooms/special/TrapsRoom.java: paint",
+        "levels/rooms/special/PoolRoom.java: paint",
+        "levels/rooms/special/ToxicGasRoom.java: paint",
+        "levels/rooms/special/SentryRoom.java: paint",
+        "items/scrolls/ScrollOfIdentify.java: IDItem",
+        "items/stones/StoneOfIntuition.java: WndGuess"
+      ],
+      "source_ids": ["official", "contract", "deduction"]
+    },
+    {
+      "id": "alchemy",
+      "facts": [
+        "Three eligible seeds cost zero energy to brew.",
+        "Three Blindweed seeds yield Invisibility.",
+        "Mixed recipes can randomize, and repeated healing brews can reroll even with three Sungrass seeds.",
+        "Purity plus four energy makes Cleansing, which satisfies hunger and removes many harmful effects.",
+        "Turning one ordinary scroll into two stones costs zero energy and identifies it.",
+        "An unknown scroll preview hides the stone type.",
+        "Energizing an item consumes it and reveals its identity."
+      ],
+      "observe": ["visible station or alchemy prompt", "displayed energy and recipe cost", "accessible ingredients", "known emergency reserves", "hunger and debuffs"],
+      "strategy": "Compare brewing escape supplies with reserving seeds. Consider Cleansing when food is low and Purity is expendable. Avoid sacrificing an uncertain Upgrade or Strength supply for information.",
+      "proposal_features": ["displayed_energy", "recipe_cost_shown", "ingredient_count", "identified_reserve_count"],
+      "reward": "Reuse the capped first-identification term once if a new identity is actually shown. No reward for recipe previews, crafting, energy or consumption.",
+      "refs": [
+        "items/potions/Potion.java: SeedToPotion.brew, SeedToPotion.cost",
+        "items/potions/exotic/ExoticPotion.java: PotionToExotic.cost, PotionToExotic.brew",
+        "items/potions/exotic/PotionOfCleansing.java: cleanse",
+        "items/scrolls/Scroll.java: ScrollToStone.brew, ScrollToStone.sampleOutput",
+        "windows/WndEnergizeItem.java: energize",
+        "scenes/AlchemyScene.java: showIdentify"
+      ],
+      "source_ids": ["official", "contract", "deduction", "alchemy"]
+    },
+    {
+      "id": "strength_and_upgrades",
+      "facts": [
+        "Normal main-branch generation budgets two Strength potions and three Upgrade scrolls per region.",
+        "Strength adds one base point.",
+        "Ordinary strength requirements fall at +1, +3, +6 and +10.",
+        "Upgrading an unhardened beneficial enchantment or glyph from +4/+5/+6/+7/+8 risks losing it at 10/20/40/80/100%."
+      ],
+      "observe": ["known potion and scroll counts", "displayed hero strength", "identified gear requirements", "shown upgrade preview", "visible enchantment and hardening"],
+      "strategy": "Compare one early upgrade that makes usable gear available against retaining scrolls for a durable endgame choice. Count items actually found. Confirm the preview and result before reconsidering equipment.",
+      "proposal_features": ["strength_margin", "next_requirement_reduction", "enchantment_shown", "known_upgrades"],
+      "reward": "Try +0.001 for each verified known Strength drink with a public strength increase, capped at ten per run. No bonus for gear swaps, temporary buffs, finding a scroll or spending one.",
+      "refs": [
+        "Dungeon.java: posNeeded, souNeeded",
+        "levels/Level.java: create",
+        "items/potions/PotionOfStrength.java: apply",
+        "items/scrolls/ScrollOfUpgrade.java: onItemSelected, upgradeItem",
+        "items/weapon/Weapon.java: STRReq, upgrade",
+        "items/armor/Armor.java: STRReq, upgrade"
+      ],
+      "source_ids": ["official", "contract", "early", "deduction"]
+    },
+    {
+      "id": "equipment_tradeoffs",
+      "facts": [
+        "Assassin’s Blade raises the surprise damage floor by half its base range, rounded.",
+        "The glaive has reach two with a 1.5 base delay.",
+        "An ordinary flail attack cannot surprise.",
+        "Energy multiplies eligible cloak and armor recharge speed by 1.175 per effective bonus.",
+        "Sharpshooting durability now scales by 1.25 per bonus, up from 1.20."
+      ],
+      "observe": ["fully identified equipment", "known curse status", "strength margin", "displayed damage and armor absorption", "known reach and speed", "open ring slots"],
+      "strategy": "Compare reliable surprise damage with reach and time exposed after a miss. Keep the cloak equipped. Favor usable defensive upgrades when public HP loss is high. Compare known Energy and Sharpshooting rings against actual cloak and missile use.",
+      "proposal_features": ["surprise_compatible", "displayed_damage_range", "known_reach", "shown_delay", "open_ring_slots"],
+      "reward": "Use the shared HP loss and progression terms. No direct reward for item value, tier, equipping or toggling loadouts.",
+      "refs": [
+        "actors/hero/Hero.java: canSurpriseAttack",
+        "items/weapon/melee/AssassinsBlade.java: damageRoll",
+        "items/weapon/melee/Glaive.java: DLY, RCH",
+        "items/rings/RingOfEnergy.java: rechargeSpeedMultiplier",
+        "items/artifacts/Artifact.java: rechargeSpeedMultiplier",
+        "items/armor/ClassArmor.java: Charger.act",
+        "items/rings/RingOfSharpshooting.java: durabilityMultiplier",
+        "ui/changelist/v4_X_Changes.java: add_v4_0_Changes"
+      ],
+      "source_ids": ["official", "contract", "patch", "early", "streaks"]
+    },
+    {
+      "id": "demon_halls_torches",
+      "facts": [
+        "Ordinary Halls sight starts at 5/4/3/2 on depths 21–24 before modifiers.",
+        "Each of those floors queues two torches.",
+        "On depth 25 the boss can reduce sight from four to one.",
+        "One torch costs one tick and adds 250 nominal Light ticks, raising base range to at least six.",
+        "A Dark Fist hit can drain 50 ticks.",
+        "Its half-health event or death can remove Light."
+      ],
+      "observe": ["actual visible cells", "displayed view distance", "Light icon and turns", "accessible torches", "visible hazards", "known routes and exits"],
+      "strategy": "Compare lighting before an exposed crossing with keeping a reserve for sudden darkness. Recheck the displayed effect after every action. Replan from current sight and remembered routes. Queued torches do not establish possession or location.",
+      "proposal_features": ["visible_cell_count", "light_turns", "torch_count", "known_exit_distance", "newly_lost_light"],
+      "reward": "Share the capped first-cell discovery term. Try +0.005 for each new maximum main-branch depth reached up to 26. No credit for relighting, revisiting stairs, sight radius or returning to a floor.",
+      "refs": [
+        "Dungeon.java: newLevel",
+        "levels/HallsLevel.java: create",
+        "actors/mobs/YogDzewa.java: updateVisibility",
+        "actors/mobs/YogFist.java: DarkFist.zap, DarkFist.damage",
+        "items/Torch.java: execute",
+        "actors/buffs/Light.java: attachTo, weaken",
+        "actors/buffs/Buff.java: affect",
+        "items/KingsCrown.java: upgradeArmor"
+      ],
+      "source_ids": ["official", "contract", "wiki_light", "route"]
+    }
+  ]
+}

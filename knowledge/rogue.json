@@ -1,0 +1,209 @@
+{
+  "version": 1,
+  "game": "4.0.3",
+  "sources": [
+    {
+      "id": "official",
+      "url": "https://github.com/00-Evan/shattered-pixel-dungeon/tree/0fbf411d7e785c4cd99e2459d5361e2c534d65f6/core/src/main/java/com/shatteredpixel/shatteredpixeldungeon",
+      "scope": "4.0.3 release source. Java refs are relative to this package. Facts are static findings. Features, strategies and rewards are proposals for public observations, subject to Windows verification."
+    },
+    {
+      "id": "contract",
+      "url": "../docs/GAME_ADAPTER_SPEC.md",
+      "scope": "Study cues require Windows UI checks. Missing cues stay unknown. Strategies rank enabled attempts only. Rewards are experiments against the terminal-only baseline. Count each acknowledged public transition once. Carry caps and firsts across revisits for the entire episode. Replays, waits, prompt loops, post-game revelations and faults earn no bonus."
+    },
+    {
+      "id": "patch",
+      "url": "https://github.com/00-Evan/shattered-pixel-dungeon/blob/0fbf411d7e785c4cd99e2459d5361e2c534d65f6/core/src/main/java/com/shatteredpixel/shatteredpixeldungeon/ui/changelist/v4_X_Changes.java#L87-L177",
+      "scope": "4.0.3 balance and fixes. The dwarf vault now restricts artifacts. Sharpshooting durability scaling changed."
+    },
+    {
+      "id": "wiki_doors",
+      "url": "https://wikiwiki.jp/spd/%E3%82%88%E3%81%8F%E3%81%82%E3%82%8B%E8%B3%AA%E5%95%8F",
+      "scope": "Shattered Pixel Dungeon Wiki, snake and doorway FAQ. Japanese community wiki. The English Fandom wiki blocked access."
+    },
+    {
+      "id": "wiki_reach",
+      "url": "https://wikiwiki.jp/spd/%E6%9A%97%E6%AE%BA%E8%80%85%E3%81%AE%E7%AF%84%E5%9B%B2",
+      "scope": "Shattered Pixel Dungeon Wiki, Assassin’s Reach. Japanese rank table. The engine determines landing legality."
+    },
+    {
+      "id": "rogue",
+      "url": "https://www.reddit.com/r/ShatteredPD/comments/12d53qe/",
+      "scope": "How do you play Rogue? Early gear and cloak suggestions. The claim that three charges always kill is unsafe."
+    },
+    {
+      "id": "assassin",
+      "url": "https://www.reddit.com/r/ShatteredPD/comments/1o28nn0/ideal_late_game_rogue_weapon/",
+      "scope": "Ideal late game rogue weapon? Players disagree on the best weapon. Compare damage consistency, escape routes and defense."
+    },
+    {
+      "id": "guide",
+      "url": "https://www.youtube.com/watch?v=aYTUIjzZP8I",
+      "scope": "How to beat Shattered Pixel Dungeon, Rogue guide. Indexed chapters only. Cloak at 00:05:55 and Prepared Strike at 00:59:09. No footage or transcript verified."
+    },
+    {
+      "id": "speedrun",
+      "url": "https://www.youtube.com/watch?v=WyOaOY3111g",
+      "scope": "SuperNewb52, Rogue Assassin nine-challenge speedrun. 2022 description only. Challenge settings and speed goals differ. No route or move timing inferred."
+    }
+  ],
+  "entries": [
+    {
+      "id": "door_surprise",
+      "facts": [
+        "An ordinary closed door blocks sight.",
+        "A heap or another occupant can hold it open.",
+        "Surprise depends on invisibility or enemy perception and the attacking weapon.",
+        "A flail or insufficient strength blocks normal weapon surprise.",
+        "The dagger raises its base roll floor by 75% of the range, rounded.",
+        "Sucker Punch +1 adds 1–2 once per qualifying enemy."
+      ],
+      "observe": ["visible door state change", "current enemy distance", "weapon and strength", "open escape steps"],
+      "strategy": "Compare drawing a visible snake through a clear doorway with direct melee. Reassess on fresh sight. Neither crossing a door nor a returning enemy proves surprise.",
+      "proposal_features": ["door_recently_closed", "visible_foe_range", "weapon_strength_met", "retreat_steps"],
+      "reward": "Penalize net HP loss by 0.01 times the fraction of prior maximum HP lost, capped at 0.01 per public transition. No refund for healing or reward for predicted surprise.",
+      "refs": [
+        "levels/features/Door.java: enter, leave",
+        "levels/Terrain.java: flags",
+        "actors/mobs/Mob.java: surprisedBy",
+        "actors/hero/Hero.java: canSurpriseAttack",
+        "items/weapon/melee/Dagger.java: damageRoll",
+        "actors/hero/Talent.java: onAttackProc"
+      ],
+      "source_ids": ["official", "contract", "wiki_doors", "rogue"]
+    },
+    {
+      "id": "throwing_knives",
+      "facts": [
+        "The Rogue starts with three identified knives.",
+        "Surprise raises their roll floor as for the dagger.",
+        "Accuracy multipliers are 0.5 adjacent and 1.5 farther away.",
+        "Shooting dispels stealth after the attempt.",
+        "A hit costs durability and can leave a knife stuck.",
+        "Sharpshooting now scales durability by 1.25 per bonus level."
+      ],
+      "observe": ["displayed knife count and uses", "visible line of fire", "current target range", "invisibility", "nearby cover"],
+      "strategy": "Compare a ranged opener with preserving stealth for melee. Avoid unknown paths. Consider retrieval only after a loose knife becomes visible.",
+      "proposal_features": ["knife_count", "shown_uses", "known_clear_line", "target_adjacent", "paid_stealth_left"],
+      "reward": "Try +0.001 when a public message confirms the hero defeated a visible target, capped at three such events per branch and floor across all attack types. Ignore vanished targets, throws and knife retrieval.",
+      "refs": [
+        "actors/hero/HeroClass.java: initRogue",
+        "actors/hero/Hero.java: shoot",
+        "items/weapon/missiles/ThrowingKnife.java: damageRoll",
+        "items/weapon/missiles/MissileWeapon.java: defaultQuantity, adjacentAccFactor, rangedHit",
+        "items/rings/RingOfSharpshooting.java: durabilityMultiplier"
+      ],
+      "source_ids": ["official", "contract", "patch", "assassin"]
+    },
+    {
+      "id": "cloak_economy",
+      "facts": [
+        "The cloak starts at 3/3 and capacity grows to 10.",
+        "Activation spends one tick.",
+        "The first active tick pays one charge, then each payment covers four ticks and grants cloak experience.",
+        "Paid stealth can persist at zero charges.",
+        "Passive recharge pauses during cloak stealth.",
+        "Melee attempts break stealth.",
+        "Artifacts are restricted in the dwarf vault in 4.0.3."
+      ],
+      "observe": ["displayed cloak charge and capacity", "cloak countdown when shown", "invisibility sources", "HP and shield", "visible exits"],
+      "strategy": "Compare spending near capacity to avoid damage with holding a charge for escape. Check paid time independently of remaining charges. Exact first-decision timing needs a Windows trace.",
+      "proposal_features": ["cloak_charge", "cloak_headroom", "shown_paid_ticks", "visible_escape_count"],
+      "reward": "No direct bonus for charging, waiting, cloak levels or toggling. Apply the shared HP loss cost once.",
+      "refs": [
+        "items/artifacts/CloakOfShadows.java: execute, cloakStealth.act, cloakRecharge.act, upgrade",
+        "actors/hero/Hero.java: onAttackComplete",
+        "actors/buffs/Invisibility.java: dispel",
+        "ui/changelist/v4_X_Changes.java: add_v4_0_Changes"
+      ],
+      "source_ids": ["official", "contract", "patch", "rogue", "guide"]
+    },
+    {
+      "id": "stealth_synergies",
+      "facts": [
+        "At the selected ranks Protective Shadows +2 adds one Barrier per tick while invisible below five.",
+        "Inscribed Stealth +2 supplies five ticks per successful unit-factor hook, ten for Upgrade.",
+        "Reading dispels old stealth first.",
+        "An Invisibility potion prolongs its own effect to 20 nominal ticks.",
+        "Enhanced Rings +2 gives one effective level for six ticks after artifact use."
+      ],
+      "observe": ["actual learned ranks", "displayed Barrier and effects", "cloak countdown", "known scrolls and potions", "ring slots"],
+      "strategy": "Compare a useful scroll before approaching a threat against preserving an existing Preparation. Recheck each timer and shield after the action.",
+      "proposal_features": ["barrier_shown", "active_stealth_cues", "current_preparation", "shown_ring_buff"],
+      "reward": "No direct bonus for Barrier, buff refreshes or reading. Use the same HP loss term without stacking it.",
+      "refs": [
+        "actors/hero/Talent.java: ProtectiveShadowsTracker.act, onScrollUsed, onArtifactUsed",
+        "items/scrolls/Scroll.java: readAnimation",
+        "items/scrolls/ScrollOfUpgrade.java: talentFactor",
+        "items/potions/PotionOfInvisibility.java: apply",
+        "actors/buffs/Invisibility.java: attachTo",
+        "items/rings/Ring.java: buffedLvl"
+      ],
+      "source_ids": ["official", "contract", "guide"]
+    },
+    {
+      "id": "silent_steps_search",
+      "facts": [
+        "Silent Steps +2 excludes the hero as a wake candidate at distance two or greater.",
+        "Other causes may wake a sleeper.",
+        "Wide Search +1 normally gives a rounded radius of three.",
+        "Intentional search takes two ticks plus extra hunger on unlocked floors."
+      ],
+      "observe": ["visible sleep cue when shown", "visible walkable neighbors", "previous search locations", "hunger band", "known frontier"],
+      "strategy": "Compare skirting a visible sleeper with taking a shorter exposed path. Consider a search near an unexamined boundary only when useful routes are scarce.",
+      "proposal_features": ["sleep_cue", "flank_distance", "public_search_overlap", "hunger_band"],
+      "reward": "Try +0.00001 per previously unseen walkable cell shown after an accepted move or search. Count distinct positions once, capped at 100 per branch and floor. Ignore revisits and repeat searches.",
+      "refs": [
+        "actors/mobs/Mob.java: Sleeping.act",
+        "actors/hero/Hero.java: search",
+        "actors/hero/Talent.java: WIDE_SEARCH"
+      ],
+      "source_ids": ["official", "contract", "wiki_doors"]
+    },
+    {
+      "id": "assassin_preparation",
+      "facts": [
+        "Tengu’s Mask sets the selected subclass and initializes tier 3.",
+        "Preparation milestones at 1/3/5/9 invisible ticks add 10/20/35/50% damage with best of 1/1/2/3 rolls.",
+        "At Enhanced Lethality +3 the post-hit execution test is strictly below 6/20/40/100%, divided by five for bosses and minibosses.",
+        "Assassin’s Reach +3 gives landing ranges 2/5/7/10.",
+        "The player selects a target and the game chooses any necessary landing."
+      ],
+      "observe": ["actual subclass and ranks", "displayed stage and blink range", "public health band", "rooted", "visible target neighbors", "remaining stealth"],
+      "strategy": "Choose Assassin only. Compare striking now with spending paid stealth to approach the next stage. Check for exposed landing cells and plan for a survivor. A bar cannot prove execution.",
+      "proposal_features": ["shown_stage", "turns_to_next_stage", "visible_health_band", "public_landing_exposure", "rooted"],
+      "reward": "Try +0.01 once when the public subclass changes from unset to Assassin. No bonus for waiting, preparation or presumed execution.",
+      "refs": [
+        "items/TengusMask.java: choose",
+        "actors/buffs/Preparation.java: AttackLevel, act, doAction, attack, AttackLevel.canKO, AttackLevel.blinkDistance",
+        "actors/Char.java: attack"
+      ],
+      "source_ids": ["official", "contract", "wiki_reach", "rogue", "guide", "speedrun"]
+    },
+    {
+      "id": "smoke_bomb",
+      "facts": [
+        "The Dwarf King’s Crown applies the selected ability to worn armor.",
+        "Conversion starts at 50% and the display rounds charge down to a whole percentage.",
+        "Cost falls from 50 to nominally 30 with Heroic Energy +4.",
+        "Select a visible, unoccupied destination or self within six path steps.",
+        "Root permits only self.",
+        "The cast takes one tick and blinds adjacent non-allies at the origin.",
+        "Body Replacement +2 creates a 40 HP decoy.",
+        "Hasty Retreat +4 gives roughly four effective turns of Haste and invisibility."
+      ],
+      "observe": ["worn class armor and displayed charge", "current ability cost", "rooted", "visible landing hazards", "enabled onward steps", "shown decoy"],
+      "strategy": "Choose Smoke Bomb only. Compare a known clear landing with staying put or cloaking. Favor available exits. A decoy cannot guarantee safety. Self-cast behavior with a decoy needs live verification.",
+      "proposal_features": ["armor_charge_shown", "cost_shown", "clear_destination_count", "nearest_visible_threat_distance", "onward_steps"],
+      "reward": "Try +0.01 once when the public armor ability changes from unset to Smoke Bomb. Ignore cast count, decoys and disappearance from sight.",
+      "refs": [
+        "items/KingsCrown.java: upgradeArmor, execute",
+        "items/armor/ClassArmor.java: upgrade, status, execute",
+        "actors/hero/abilities/ArmorAbility.java: chargeUse",
+        "actors/hero/abilities/rogue/SmokeBomb.java: activate, NinjaLog"
+      ],
+      "source_ids": ["official", "contract"]
+    }
+  ]
+}

@@ -6,7 +6,7 @@ Build an independent hybrid reinforcement learning player capable of completing 
 
 ## Supported Platform
 
-- Current target: Windows desktop only.
+- Current desktop target: Windows only. The new tournament request explicitly permits display-free Windows and Linux (Kaggle) workers.
 - Other platforms: Out of scope.
 - Do not modify unrelated platform modules.
 - Do not introduce cross-platform compatibility work.
@@ -138,6 +138,10 @@ Ran both suites under Windows Python 3.14 (26 unit, 10 integration passed), focu
 Four unseeded combat.play probes with a temporary 95% dew recovery threshold showed dew consumption and a missed pickup when a rat appeared. Updated the adapter to distinguish interrupted approaches from blocked pickups. In five more unseeded probes of up to 110 inputs each under default thresholds, the second saw a crystal key interruption on action 19, picked up dew on 36, drank one drop on 37 (10 to 11 HP), and verified a crystal key pickup on 38. These are examples, not win-rate data. Both gold and key deltas were observed. Used git diff --check, git diff --cached --check, git commit, git push origin spd-ai-windows and git ls-remote for each phase.
 
 Final Phase 5 rerun passed all 26 unit and 10 Windows integration tests after the selector signature change. Live collection verified a magenta potion at [14,-21] from 0 to 1. The separate combat test resumed after a rat and snake at tick 14. The ration regression again resumed exploration at tick 453. A PowerShell Test-Path check found zero broken relative Markdown links.
+
+### Tournament Phase A
+
+Added knowledge/{rogue,supplies,enemies,bosses}.json, tests/test_knowledge.py and reports/STATUS.md. Extended .gitignore for credentials, binaries and training artifacts. Read all five specifications. Research agents validated source references and documented limits on video evidence. The unit discovery command below passed 27 tests. See [status](reports/STATUS.md) before resuming. The tournament requires checkpoint-selected gameplay only. Do not pilot the hero, send live hints or run old scripted demos as players. Preserve the fixed build and document any item-driven adaptation.
 
 ## Current work
 

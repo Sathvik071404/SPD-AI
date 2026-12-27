@@ -1,0 +1,494 @@
+{
+  "version": 1,
+  "game": "4.0.3",
+  "sources": [
+    {
+      "id": "official",
+      "url": "https://github.com/00-Evan/shattered-pixel-dungeon/tree/0fbf411d7e785c4cd99e2459d5361e2c534d65f6/core/src/main/java/com/shatteredpixel/shatteredpixeldungeon",
+      "scope": "Static 4.0.3 code 932 review, ordinary descent. Refs are Java paths and methods relative to this root. MobSpawner.standardMobRotation, addRareMobs and swapMobAlts describe possibilities. Region labels group threats, never infer actual spawns. Variants and optional encounters are included where tactics differ."
+    },
+    {
+      "id": "contract",
+      "url": "../docs/GAME_ADAPTER_SPEC.md",
+      "scope": "Research only. Act on visible labels and fresh, enabled attempts. Geometry and past sightings can inform proposals, never guarantee surprise, collision or safety. Proposed UI cues require separate Windows validation. Unavailable cues stay unknown. All enemy rewards are zero under the terminal-only baseline. No hidden IDs, stats, intent, cooldowns, remote sightings or unseen kills."
+    },
+    {
+      "id": "wiki_enemies",
+      "url": "https://wikiwiki.jp/spd/%E3%83%A2%E3%83%B3%E3%82%B9%E3%82%BF%E3%83%BC",
+      "scope": "Japanese Shattered Pixel Dungeon Wiki monster index, consulted for regional coverage and traits. Version may differ. Numerical enemy tables are excluded from the policy."
+    },
+    {
+      "id": "players_snake",
+      "url": "https://www.reddit.com/r/ShatteredPD/comments/1gazbaz/",
+      "scope": "Community discussion of doorway ambushes. An opportunity depends on equipment and actual turn resolution. No guaranteed hit or kill is assumed."
+    },
+    {
+      "id": "players_halls",
+      "url": "https://www.reddit.com/r/ShatteredPD/comments/1946a0m/",
+      "scope": "Player discussion of evil eye cover and scorpio ambushes, indexed text only. Unpinned tactical hypotheses."
+    },
+    {
+      "id": "rogue_video",
+      "url": "https://www.youtube.com/watch?v=yuSXRWYiwL4",
+      "scope": "_Rivlin_, Rogue nine-challenge run, v3.2.5. Description lists prison at 7:41, caves at 18:51, metropolis at 30:59 and Halls at 43:33. Metadata only. No footage viewed or tactics derived."
+    }
+  ],
+  "entries": [
+    {
+      "id": "rat_and_scout",
+      "region": "sewers",
+      "facts": ["Marsupial rats and gnoll scouts normally need adjacent contact. An albino rat can inflict bleeding."],
+      "observe": ["Visible label and adjacent enemies", "Bleeding icon"],
+      "strategy": "Use a narrow approach to fight one at a time. Keep an exit open if bleeding.",
+      "proposal_features": ["adjacent_hostiles", "escape_steps", "bleeding_shown"],
+      "reward": "Zero even on a confirmed defeat.",
+      "refs": [
+        "actors/mobs/Mob.java: canAttack",
+        "actors/mobs/Rat.java: damageRoll",
+        "actors/mobs/Gnoll.java: damageRoll",
+        "actors/mobs/Albino.java: attackProc"
+      ],
+      "source_ids": ["official", "contract", "wiki_enemies"]
+    },
+    {
+      "id": "sewer_snake",
+      "region": "sewers",
+      "facts": ["Snakes have high evasion. Surprise bypasses ordinary mob evasion. A flail or inadequate strength can prevent a weapon surprise attack."],
+      "observe": ["Closed door or cover", "Equipped weapon and displayed requirement", "Reacquired adjacent snake"],
+      "strategy": "Cross a door or break sight around cover. Attack only when the snake is visible again and a fresh action is enabled. Consider legal magic or cloak if cornered.",
+      "proposal_features": ["steps_to_cover", "door_crossing_observed", "invisibility_shown", "weapon_strength_margin"],
+      "reward": "Zero for attempted surprise or a missed attack.",
+      "refs": [
+        "actors/mobs/Snake.java: defenseVerb, initializer at lines 33-42",
+        "actors/mobs/Mob.java: surprisedBy, defenseSkill",
+        "actors/hero/Hero.java: canSurpriseAttack"
+      ],
+      "source_ids": ["official", "contract", "players_snake"]
+    },
+    {
+      "id": "gnoll_exile",
+      "region": "sewers",
+      "facts": ["This rare gnoll can start passive. Its spear can reach two cells through a short open path."],
+      "observe": ["Displayed passive or angry description", "Visible distance and intervening cover"],
+      "strategy": "Leave a passive exile alone. Avoid pausing two cells from an aggressive one in open terrain.",
+      "proposal_features": ["passive_cue", "two_cell_exposure"],
+      "reward": "Zero for provoking optional fights.",
+      "refs": ["actors/mobs/GnollExile.java: description, canAttack, Passive.act"],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "swarm_of_flies",
+      "region": "sewers",
+      "facts": ["A surviving swarm can split after a physical hit if a suitable cardinal neighbor is free. Splitting divides remaining health."],
+      "observe": ["Visible swarms", "Open cardinal neighbors"],
+      "strategy": "Fight in narrow passages, focus one visible group and avoid attracting additional enemies.",
+      "proposal_features": ["visible_swarm_count", "open_cardinal_cells", "ranged_attempt_available"],
+      "reward": "Zero for splitting or farming spawned groups.",
+      "refs": ["actors/mobs/Swarm.java: defenseProc, split"],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "sewer_crab",
+      "region": "sewers",
+      "facts": ["Sewer crabs move quickly. Hermit crabs lose that speed advantage and gain more physical protection."],
+      "observe": ["Visible variant", "Nearby enemies and routes"],
+      "strategy": "Give fast crabs extra closing distance. Do not assume a free wait at distance two.",
+      "proposal_features": ["nearest_crab_distance", "visible_variant", "escape_steps"],
+      "reward": "Zero for distance gained or lost.",
+      "refs": [
+        "actors/mobs/Crab.java: initializer at lines 29-38, drRoll",
+        "actors/mobs/HermitCrab.java: initializer at lines 28-36, drRoll"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "slime",
+      "region": "sewers",
+      "facts": ["Large hits suffer diminishing returns against slimes. Caustic slimes can apply Ooze."],
+      "observe": ["Slime label", "Ooze icon", "Visible water"],
+      "strategy": "Avoid spending a scarce high-damage option solely for overkill. Keep a route to water for cleansing.",
+      "proposal_features": ["caustic_variant", "ooze_shown", "known_water_steps"],
+      "reward": "Zero for repeated damage or cleansing.",
+      "refs": [
+        "actors/mobs/Slime.java: damage",
+        "actors/mobs/CausticSlime.java: attackProc",
+        "actors/buffs/Ooze.java: act"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "ghost_quest",
+      "region": "sewers",
+      "facts": ["The fetid rat spreads stench when struck and can inflict Ooze. A gnoll trickster fires darts from range and can inflict poison or burning. A great crab can block ordinary attacks and direct wand damage when it sees the attacker."],
+      "observe": ["Actual quest opponent", "Water and stench", "Debuffs or block feedback"],
+      "strategy": "Against the rat, keep room to leave gas. Break the trickster's shooting lane. For the great crab seek a surprise opportunity after repeated blocks.",
+      "proposal_features": ["visible_quest_label", "cover_steps", "water_steps", "block_seen"],
+      "reward": "Zero for quest targeting or an inferred block.",
+      "refs": [
+        "actors/mobs/FetidRat.java: attackProc, defenseProc",
+        "actors/mobs/GnollTrickster.java: canAttack, attackProc, getCloser",
+        "actors/mobs/GreatCrab.java: defenseSkill, damage"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "skeleton",
+      "region": "prison",
+      "facts": ["A skeleton normally bursts into bone fragments on death, damaging adjacent characters. Armor mitigates the blast especially well."],
+      "observe": ["Distance", "Displayed health band", "Other adjacent threats"],
+      "strategy": "If possible, deliver the finishing attack from beyond adjacency. Account for the blast before entering melee.",
+      "proposal_features": ["adjacent_to_skeleton", "visible_health_band", "ranged_attempt_available"],
+      "reward": "Zero for explosion victims or a health bar change.",
+      "refs": ["actors/mobs/Skeleton.java: die"],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "thief",
+      "region": "prison",
+      "facts": ["A crazy thief can steal an unequipped item and flee. A successful bandit theft can also blind, poison and cripple the hero."],
+      "observe": ["Theft message and inventory change", "Visible thief", "Active effects"],
+      "strategy": "Intercept only while a safe route remains. Reassess inventory after theft and verify recovery by pickup.",
+      "proposal_features": ["theft_seen", "pursuit_steps", "visible_hazards", "debuffs_shown"],
+      "reward": "Zero for stealing and recovering the same item.",
+      "refs": [
+        "actors/mobs/Thief.java: attackProc, steal, Fleeing.escaped",
+        "actors/mobs/Bandit.java: steal"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "prison_guard",
+      "region": "prison",
+      "facts": ["The guard can pull a target along a projectile path, trigger tile occupancy and inflict Cripple."],
+      "observe": ["Visible guard and exposed lane", "Known hazards near guard", "Actual hero position and Cripple"],
+      "strategy": "Step out of the lane when a pull could strand the hero. Replan immediately after displacement.",
+      "proposal_features": ["open_lane", "hazards_near_guard", "escape_steps"],
+      "reward": "Zero for displacement.",
+      "refs": ["actors/mobs/Guard.java: chain, pullEnemy"],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "dm_100",
+      "region": "prison",
+      "facts": ["DM-100 can fire magical lightning through an open lane and normally uses melee at adjacency."],
+      "observe": ["Clear visible lane", "Adjacent threats"],
+      "strategy": "Break the lane or close under cover. Conserve cloak if one ordinary step gives cover.",
+      "proposal_features": ["steps_to_cover", "exposed_approach_steps", "cloak_charge_shown"],
+      "reward": "Zero for breaking sight or a presumed dodge.",
+      "refs": ["actors/mobs/DM100.java: canAttack, doAttack"],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "necromancer",
+      "region": "prison",
+      "facts": ["Necromancers summon and reposition skeletons. Defeating the caster also kills its still-allied skeleton, potentially triggering a bone burst. Spectral necromancers summon wraiths."],
+      "observe": ["Visible caster and summons", "Summoning effect", "Adjacent skeletons"],
+      "strategy": "Prefer the caster when reachable. Avoid standing beside its skeleton at the finish. Keep a way out of encirclement.",
+      "proposal_features": ["caster_access", "skeleton_adjacent", "visible_summons", "escape_steps"],
+      "reward": "Zero for summoned units, including chains of defeats.",
+      "refs": [
+        "actors/mobs/Necromancer.java: summonMinion, Hunting.act, die",
+        "actors/mobs/Skeleton.java: die",
+        "actors/mobs/SpectralNecromancer.java: summonMinion"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "wandmaker_quest",
+      "region": "prison",
+      "facts": ["A hostile newborn fire elemental warns before firing a blast. A rot heart emits toxic gas on physical defense. Rot lashers can cripple at close range and heal when disengaged."],
+      "observe": ["Visible warning marks", "Gas and vegetation", "Cripple icon"],
+      "strategy": "Evade displayed blast zones. Keep space from lashers and an exit from gas. Avoid fire around the rot heart.",
+      "proposal_features": ["off_warning_steps", "visible_gas", "adjacent_lashers"],
+      "reward": "Zero for repeated healing or summoning cycles.",
+      "refs": [
+        "actors/mobs/Elemental.java: NewbornFireElemental.doAttack, NewbornFireElemental.zap",
+        "actors/mobs/RotHeart.java: damage, defenseProc",
+        "actors/mobs/RotLasher.java: act, attackProc"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "vampire_bat",
+      "region": "caves",
+      "facts": ["A bat can regain health from a sufficiently damaging hit."],
+      "observe": ["Visible bat and health band", "Healing feedback"],
+      "strategy": "Focus one bat and minimize exposed turns instead of trading low-impact attacks with a group.",
+      "proposal_features": ["bat_count", "adjacent_hostiles", "healing_seen"],
+      "reward": "Zero for recovered or repeated damage.",
+      "refs": ["actors/mobs/Bat.java: attackProc"],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "gnoll_brute",
+      "region": "caves",
+      "facts": ["A mortally wounded brute can rage, staying alive with a decaying shield and stronger attacks. The armored variant resists more damage and can rage much longer."],
+      "observe": ["Rage effect", "Visible armor variant", "Retreat path"],
+      "strategy": "Back away during rage. If prolonged retreat exposes more threats, consider a legal ranged finish. Wait for a public defeat before recording it.",
+      "proposal_features": ["rage_shown", "known_retreat_length", "ranged_attempt_available"],
+      "reward": "Zero for rage onset, shield loss or disappearance.",
+      "refs": [
+        "actors/mobs/Brute.java: damageRoll, isAlive, triggerEnrage, BruteRage.act",
+        "actors/mobs/ArmoredBrute.java: drRoll, triggerEnrage, ArmoredRage.act"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "gnoll_shaman",
+      "region": "caves",
+      "facts": ["Ranged magical bolts can inflict Weakness, Vulnerable or Hex depending on the variant. Adjacent combat normally uses melee."],
+      "observe": ["Current shaman and shooting lane", "Displayed debuffs"],
+      "strategy": "Break open lanes or close safely. Judge active penalties from the hero's UI.",
+      "proposal_features": ["cover_steps", "visible_casters", "debuffs_shown"],
+      "reward": "Zero for effect expiration or inferred misses.",
+      "refs": ["actors/mobs/Shaman.java: doAttack, zap, RedShaman.debuff, BlueShaman.debuff, PurpleShaman.debuff"],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "cave_spinner",
+      "region": "caves",
+      "facts": ["A spinner shoots webs across movement paths. A bite can poison the hero before the spinner retreats."],
+      "observe": ["Rendered webs", "Poison or movement impairment", "Visible escape lane"],
+      "strategy": "Replan around webs. Avoid a blind chase after a bite and reassess recovery supplies.",
+      "proposal_features": ["web_free_steps", "poison_shown", "healing_available"],
+      "reward": "Zero for chasing a retreating opponent.",
+      "refs": ["actors/mobs/Spinner.java: shootWeb, applyWebToCell, attackProc"],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "dm_200",
+      "region": "caves",
+      "facts": ["Large DM-200s can vent toxic gas at range or when an approach fails. The stationary DM-201 can retaliate with corrosive gas after distant damage."],
+      "observe": ["Variant label", "Gas and available exits"],
+      "strategy": "Keep a gas escape route even in narrow passages. Bypass a stationary unit if the route allows it.",
+      "proposal_features": ["gas_free_steps", "distance_to_cover", "alternate_route"],
+      "reward": "Zero for gas damage outside sight.",
+      "refs": [
+        "actors/mobs/DM200.java: canVent, zap, Hunting.act",
+        "actors/mobs/DM201.java: damage, zap, getCloser"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "blacksmith_mines",
+      "region": "caves",
+      "facts": [
+        "Gnoll sappers can protect guards and the geomancer. Exposed geomancer rock armor and the crystal spire require pickaxe interaction. Crystal guardians recover after being disabled and wisps fire at range.",
+        "Fungal sentries can stack poison. Fungal spinners spread regrowth in place of webs and take less damage among tall or furrowed grass."
+      ],
+      "observe": ["Shown quest layout and opponent", "Displayed armor link", "Pickaxe in inventory", "Rock or crystal warnings", "Poison and nearby vegetation"],
+      "strategy": "Separate the encounters by actual sightings. Evade marked areas first, remove visible support when safe, and use only an audited pickaxe interaction. Avoid prolonged exposure to sentries.",
+      "proposal_features": ["public_protection_cue", "pickaxe_accessible", "unmarked_steps", "visible_ranged_lanes"],
+      "reward": "Zero for temporary disables or repeatable interactions.",
+      "refs": [
+        "actors/mobs/GnollGuard.java: damage, canAttack",
+        "actors/mobs/GnollGeomancer.java: isInvulnerable, interact, prepRockFallAttack",
+        "actors/mobs/CrystalSpire.java: isInvulnerable, interact, lineAttack",
+        "actors/mobs/CrystalGuardian.java: isAlive, recovering",
+        "actors/mobs/CrystalWisp.java: zap",
+        "actors/mobs/FungalSentry.java: attackProc",
+        "actors/mobs/FungalSpinner.java: applyWebToCell, damage, attackProc"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "dwarven_ghoul",
+      "region": "metropolis",
+      "facts": ["A fallen ghoul can return through another nearby ghoul. A crumpled sprite alone cannot establish defeat."],
+      "observe": ["Visible group and collapse animation", "Current active targets"],
+      "strategy": "Finish the remaining group promptly while keeping an exit. Retarget only a newly visible, enabled opponent.",
+      "proposal_features": ["visible_ghouls", "open_escape_steps", "recent_collapse_seen"],
+      "reward": "Zero for collapses or repeated revivals.",
+      "refs": ["actors/mobs/Ghoul.java: die, isAlive, GhoulLifeLink.act, GhoulLifeLink.searchForHost"],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "elementals",
+      "region": "metropolis",
+      "facts": ["Fire can ignite a dry target. Frost is more dangerous in water. Shock can arc in melee and blind at range. Chaos uses unpredictable cursed magic."],
+      "observe": ["Displayed elemental variant", "Water underfoot", "Visible fire or status effects"],
+      "strategy": "Use water against fire when safe. Prefer dry ground against frost and shock. Keep cover available and reassess effects after chaos attacks.",
+      "proposal_features": ["visible_variant", "water_underfoot", "cover_steps", "hero_effects"],
+      "reward": "Zero for effect changes or unknown spell outcomes.",
+      "refs": ["actors/mobs/Elemental.java: FireElemental.meleeProc, FireElemental.rangedProc, FrostElemental.meleeProc, FrostElemental.rangedProc, ShockElemental.meleeProc, ShockElemental.rangedProc, ChaosElemental.meleeProc, ChaosElemental.rangedProc"],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "dwarf_warlock",
+      "region": "metropolis",
+      "facts": ["A ranged dark bolt can temporarily degrade upgraded gear. Adjacency normally switches the warlock to melee."],
+      "observe": ["Exposed lane and visible warlock", "Degraded effect"],
+      "strategy": "Break line of fire or close under cover. Reassess displayed equipment while degraded.",
+      "proposal_features": ["exposed_approach_steps", "cover_steps", "degrade_shown"],
+      "reward": "Zero for a temporary change in gear display.",
+      "refs": ["actors/mobs/Warlock.java: doAttack, zap"],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "dwarf_monk",
+      "region": "metropolis",
+      "facts": ["A focused monk can parry a physical strike even during a surprise attempt. Movement accelerates focus recovery, especially for a senior monk."],
+      "observe": ["Focused icon", "Parry feedback", "Visible variant"],
+      "strategy": "Avoid spending a valuable physical strike into visible focus. Consider legal magic or a low-cost attack, then recheck the icon.",
+      "proposal_features": ["focused_shown", "senior_variant", "available_attack_types"],
+      "reward": "Zero for depleting focus.",
+      "refs": [
+        "actors/mobs/Monk.java: act, move, defenseSkill, defenseVerb",
+        "actors/mobs/Senior.java: move"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "golem",
+      "region": "metropolis",
+      "facts": ["A golem can relocate itself and can teleport an enemy beside it. Narrow terrain alone does not guarantee separation."],
+      "observe": ["Golem sighting", "Transport effect and changed position"],
+      "strategy": "Avoid exposure if fighting would be costly. Replan from the new position after any displacement.",
+      "proposal_features": ["visible_golem_distance", "adjacent_threats", "escape_steps"],
+      "reward": "Zero for movement caused by teleportation.",
+      "refs": ["actors/mobs/Golem.java: selfTeleport, teleportEnemy, canTele"],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "imp_vault",
+      "region": "metropolis",
+      "facts": [
+        "Scanning sentries can zap detected targets, while disintegration beams can hit invisible targets. Vault guards include modified machines, dwarven skeletons and captured shamans.",
+        "The greater elemental changes forms. Fire resists many spells and is vulnerable to thrown weapons. Frost resists missiles and is vulnerable to melee. Shock punishes melee and is vulnerable to qualifying magic."
+      ],
+      "observe": ["Visible scan or beam", "Displayed form and warning zones", "Offered weapon and wand actions"],
+      "strategy": "Route around visible hazards, using cloak only against detection. Match the attack to the current form after moving off warned tiles. Stop at any unsupported interaction.",
+      "proposal_features": ["off_warning_steps", "visible_form", "invisibility_shown", "available_attack_types"],
+      "reward": "Zero for repeated scans or form switches.",
+      "refs": [
+        "actors/mobs/npcs/VaultSentry.java: act",
+        "actors/mobs/npcs/VaultLaser.java: act",
+        "actors/mobs/quest/vault/VaultDM100.java: attackSkill",
+        "actors/mobs/quest/vault/VaultDM200.java: attackSkill",
+        "actors/mobs/quest/vault/VaultSkeleton.java: drRoll",
+        "actors/mobs/quest/vault/VaultShaman.java: debuff",
+        "actors/mobs/quest/vault/VaultBossElemental.java: changeForm, defenseProc, damage, setupFireWall, setupFrostCone, setupLightningChase"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "succubus",
+      "region": "demon_halls",
+      "facts": ["A succubus can blink toward a target and inflict Charm. Further hits on a charmed target restore health or shielding."],
+      "observe": ["Charm icon", "Current position and health band", "Available escape steps"],
+      "strategy": "Avoid repeated contact while charmed. Honor the attack mask and reassess after repositioning.",
+      "proposal_features": ["charm_shown", "escape_steps", "visible_threat_count"],
+      "reward": "Zero for temporary healing and shielding.",
+      "refs": ["actors/mobs/Succubus.java: getCloser, blink, attackProc"],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "evil_eye",
+      "region": "demon_halls",
+      "facts": ["The eye charges a beam and reduces incoming damage during charging. It can update its aim while it sees a target or fire toward the previous location. Solid terrain can block this beam."],
+      "observe": ["Visible charge animation", "Known solid cover", "Hero's recent cells"],
+      "strategy": "Move behind reliable solid cover and off the last exposed line. One sideways step in open terrain can still leave the hero exposed.",
+      "proposal_features": ["charge_cue", "steps_to_solid_cover", "recent_exposed_lane"],
+      "reward": "Zero for a presumed dodge, lost sight or charge reset.",
+      "refs": ["actors/mobs/Eye.java: canAttack, doAttack, damage, deathGaze"],
+      "source_ids": ["official", "contract", "players_halls"]
+    },
+    {
+      "id": "scorpio",
+      "region": "demon_halls",
+      "facts": ["Scorpios shoot from beyond adjacency, can cripple and retreat in combat. Acidic scorpios can also apply Ooze on attack or when struck at close range."],
+      "observe": ["Visible variant and lane", "Cripple or Ooze", "Available cover and water"],
+      "strategy": "Lure toward a doorway or use an enabled ranged attempt from cover. Avoid chasing down an open lane. Recheck escape options after Cripple.",
+      "proposal_features": ["cover_steps", "ranged_attempt_available", "ooze_shown", "known_water_steps"],
+      "reward": "Zero when a fleeing target disappears.",
+      "refs": [
+        "actors/mobs/Scorpio.java: canAttack, attackProc, getCloser",
+        "actors/mobs/Acidic.java: attackProc, defenseProc"
+      ],
+      "source_ids": ["official", "contract", "players_halls"]
+    },
+    {
+      "id": "demon_spawner",
+      "region": "demon_halls",
+      "facts": ["Demon spawners produce ripper demons. Attacking a spawner accelerates production. Surviving spawners increase the share of rippers among Yog's normal summons."],
+      "observe": ["Visible spawner and rippers", "Public spawner defeat feedback", "Nearby escape routes"],
+      "strategy": "When resources permit, finish a seen spawner before moving on. Keep space to evade leaps. Never infer remaining spawners from depth.",
+      "proposal_features": ["visible_spawner", "visible_rippers", "escape_steps", "current_sight"],
+      "reward": "Zero even when destroyed. Track public confirmations only.",
+      "refs": [
+        "actors/mobs/DemonSpawner.java: act, damage, die",
+        "actors/mobs/YogDzewa.java: summon initializers at lines 129-151, act"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "ripper_demon",
+      "region": "demon_halls",
+      "facts": ["Rippers attack rapidly and can mark a leap that inflicts bleeding on impact."],
+      "observe": ["Locally displayed leap warning", "Bleeding icon", "Current visible occupants"],
+      "strategy": "Step off the marked tile and avoid landing next to multiple threats. Reacquire the demon after it moves.",
+      "proposal_features": ["off_warning_steps", "adjacent_hostiles", "bleeding_shown"],
+      "reward": "Zero for an inferred dodge or an offscreen landing.",
+      "refs": ["actors/mobs/RipperDemon.java: attackDelay, Hunting.act"],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "mimics",
+      "region": "multiple",
+      "facts": ["Mimics can present as ordinary containers. Revealed variants include golden, crystal and ebony mimics. Crystal mimics can flee and reposition attackers."],
+      "observe": ["Shown container or object only until public reveal", "Fresh hostile label and position after reveal"],
+      "strategy": "Keep room to disengage around a container. Treat identical presentations alike. Replan only after public feedback and never expose hidden occupants or contents.",
+      "proposal_features": ["visible_container", "escape_steps", "reveal_seen"],
+      "reward": "Zero for opening, revealing or guessing a disguise.",
+      "refs": [
+        "actors/mobs/Mimic.java: name, description, sprite, interact, stopHiding",
+        "actors/mobs/GoldenMimic.java: name",
+        "actors/mobs/CrystalMimic.java: name, stopHiding, attackProc",
+        "actors/mobs/EbonyMimic.java: name, stealthy"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "statues",
+      "region": "multiple",
+      "facts": ["Damaging or debuffing a passive statue can provoke it. Its weapon can trigger effects and an armored statue also benefits from armor."],
+      "observe": ["Shown statue label and inspected equipment", "Current threats"],
+      "strategy": "Bypass optional fights when resources are tight. Use only revealed equipment information.",
+      "proposal_features": ["visible_variant", "known_route_around", "other_visible_hostiles"],
+      "reward": "Zero for provocation or unseen equipment value.",
+      "refs": [
+        "actors/mobs/Statue.java: add, damage, attackProc, description",
+        "actors/mobs/ArmoredStatue.java: drRoll, defenseProc, description"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "piranhas",
+      "region": "multiple",
+      "facts": ["Giant piranhas normally require water. A phantom piranha can teleport when damaged and can escape from dry land."],
+      "observe": ["Visible fish and water", "Actual post-hit position if in sight"],
+      "strategy": "Avoid adjacent water tiles and recheck positions before spending a second ranged action.",
+      "proposal_features": ["adjacent_water", "visible_variant", "dry_retreat_steps"],
+      "reward": "Zero for disappearance or a presumed land kill.",
+      "refs": [
+        "actors/mobs/Piranha.java: act, dieOnLand, getCloser",
+        "actors/mobs/PhantomPiranha.java: damage, dieOnLand, teleportAway"
+      ],
+      "source_ids": ["official", "contract"]
+    },
+    {
+      "id": "wraiths",
+      "region": "multiple",
+      "facts": ["Wraiths evade ordinary attacks readily. Tormented spirits are stronger relatives with a cleansing interaction."],
+      "observe": ["Visible label", "Current magic or stealth options"],
+      "strategy": "Prefer an enabled magical or surprise attempt. Do not assume a cleansing option is available.",
+      "proposal_features": ["visible_spirits", "magic_attempt_available", "invisibility_shown"],
+      "reward": "Zero for spawning, cleansing or potential loot.",
+      "refs": [
+        "actors/mobs/Wraith.java: adjustStats",
+        "actors/mobs/TormentedSpirit.java: attackSkill, cleanse"
+      ],
+      "source_ids": ["official", "contract"]
+    }
+  ]
+}
