@@ -29,6 +29,9 @@ import org.json.JSONObject;
 final class InventoryView {
     private static String category(Item item) {
         if (item instanceof Gold) return "gold";
+        if (item instanceof TengusMask) return "mask";
+        if (item instanceof KingsCrown) return "crown";
+        if (item instanceof Amulet) return "amulet";
         if (item instanceof Dewdrop) return "dew";
         if (item instanceof Waterskin) return "waterskin";
         if (item instanceof Key) return "key";
@@ -61,6 +64,8 @@ final class InventoryView {
                     .put("capacity", Integer.parseInt(status[1]));
         }
         if (item instanceof Potion potion && potion.isKnown()) {
+            if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfDivineInspiration)
+                result.put("use", "divine_inspiration");
             if (item.getClass() == PotionOfHealing.class) result.put("use", "healing");
             if (item.getClass() == PotionOfStrength.class) result.put("use", "strength");
         }
@@ -102,6 +107,18 @@ final class InventoryView {
             items.put(describe(item).put("slot", slot).put("handle", "i" + revision + "_" + items.length()));
         }
         int keys = Notes.getRecords(Notes.KeyRecord.class).stream().mapToInt(Notes.KeyRecord::quantity).sum();
+        JSONObject localKeys = new JSONObject();
+        for (var key : Notes.getRecords(Notes.KeyRecord.class)) {
+            if (key.depth() != Dungeon.depth || Dungeon.branch != 0) continue;
+            String type = switch (key.type().getSimpleName()) {
+                case "IronKey" -> "iron";
+                case "GoldenKey" -> "golden";
+                case "CrystalKey" -> "crystal";
+                case "WornKey" -> "worn";
+                default -> "other";
+            };
+            localKeys.put(type, key.quantity());
+        }
         int space = 0;
         for (Object value : items) {
             JSONObject item = (JSONObject) value;
@@ -109,6 +126,7 @@ final class InventoryView {
         }
         return new JSONObject().put("items", items).put("gold", Dungeon.gold).put("keys", keys)
                 .put("dew_space", space)
+                .put("local_keys", localKeys)
                 .put("free_slots", bag.backpack.capacity() - bag.backpack.items.size());
     }
 

@@ -52,11 +52,23 @@ public final class VisionTest {
     }
 
     // Exercise the release generator and observation code without loading or saving a run.
+    private static int[] layout(String seed) {
+        com.shatteredpixel.shatteredpixeldungeon.SPDSettings.customSeed(seed);
+        Dungeon.initSeed();
+        Dungeon.init();
+        return Dungeon.newLevel().map.clone();
+    }
+
     private static void generatedLevels() {
         com.badlogic.gdx.utils.GdxNativesLoader.load();
         com.watabou.utils.FileUtils.setDefaultFileProperties(com.badlogic.gdx.Files.FileType.Absolute,
                 System.getProperty("user.home") + "/");
         GamesInProgress.selectedClass = HeroClass.ROGUE;
+        com.shatteredpixel.shatteredpixeldungeon.journal.Journal.loadGlobal();
+        com.shatteredpixel.shatteredpixeldungeon.SPDSettings.intro(false);
+        int[] baseline = layout("ABC-DEF-GHI");
+        assert Arrays.equals(baseline, layout("ABC-DEF-GHI"));
+        assert !Arrays.equals(baseline, layout("XYZ-ABC-DEF"));
         Dungeon.init();
         InventoryTest.check();
         for (int depth = 21; depth <= 26; depth++) {

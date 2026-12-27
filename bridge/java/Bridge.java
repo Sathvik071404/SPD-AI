@@ -43,6 +43,7 @@ public final class Bridge extends WindowsGame {
     private volatile boolean defeated;
     private boolean advancing;
     private boolean lost;
+    private boolean won;
     private float lastTick;
     private JSONObject snapshot;
 
@@ -54,18 +55,32 @@ public final class Bridge extends WindowsGame {
             try {
                 Protocol.serve(System.in, output, game::submit);
             } finally {
-                game.closed = true;
+                synchronized (game) {
+                    game.closed = true;
+                    game.notifyAll();
+                }
             }
         }, "SPD-AI pipe");
         reader.setDaemon(true);
         reader.start();
         game.launch();
+        if (HEADLESS) System.exit(0);
     }
 
     private JSONObject submit(JSONObject body) {
         Request request = new Request(body, new CompletableFuture<>());
-        pending = request;
+        synchronized (this) {
+            pending = request;
+            notifyAll();
+        }
         return request.reply.join();
+    }
+
+    @Override synchronized void awaitInput() {
+        while (pending == null && !closed) {
+            try { wait(); }
+            catch (InterruptedException e) { closed = true; }
+        }
     }
 
     @Override boolean stopping() { return closed; }
@@ -91,12 +106,34 @@ public final class Bridge extends WindowsGame {
     private void reject(String code) { reply(code, null); }
 
     @Override void idleFrame() {
+        if (won && pending != null) { dispatch(Dungeon.hero); return; }
+        if (pending != null && scene instanceof com.shatteredpixel.shatteredpixeldungeon.scenes.AmuletScene) {
+            if (!advancing) { dispatch(Dungeon.hero); return; }
+            if (Dungeon.depth != 26 || Dungeon.hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.Amulet.class) == null) {
+                reject("unsupported_prompt");
+                return;
+            }
+            JSONObject last = new JSONObject(snapshot.getJSONObject("observation").toString());
+            last.put("revision", ++revision).put("prompt", "amulet").put("entities", new JSONArray());
+            snapshot = status().put("observation", last)
+                    .put("candidates", new JSONArray().put(new JSONObject().put("id", "AMULET_EXIT")
+                            .put("params", new JSONObject()))).put("mask", new JSONArray().put(true));
+            reply(null, snapshot);
+            return;
+        }
         if (pending == null || advancing) return;
         JSONObject body = pending.body;
         if (!"reset_game".equals(body.getString("op"))) { reject("no_episode"); return; }
         JSONObject args = body.getJSONObject("args");
-        if (args.has("seed_text")) { reject("seed_unavailable"); return; }
-        if (!args.keySet().equals(Set.of("config_version")) || !Integer.valueOf(1).equals(args.opt("config_version"))) {
+        String seed = "";
+        if (args.has("seed_text")) {
+            if (!(args.opt("seed_text") instanceof String s) || !s.matches("[A-Z]{3}-[A-Z]{3}-[A-Z]{3}")) {
+                reject("bad_request");
+                return;
+            }
+            seed = s;
+        }
+        if (args.length() != (seed.isEmpty() ? 1 : 2) || !Integer.valueOf(1).equals(args.opt("config_version"))) {
             reject("build_mismatch");
             return;
         }
@@ -104,14 +141,12 @@ public final class Bridge extends WindowsGame {
         if (GamesInProgress.gameExists(1)) { reject("unsafe_profile"); return; }
         episode = UUID.randomUUID().toString();
         advancing = true;
-        startRogue();
+        startRogue(seed);
     }
 
     @Override void readyFrame(Hero hero) {
         if (pending == null) return;
-        if (hero.heroClass != HeroClass.ROGUE || hero.subClass != HeroSubClass.NONE
-                || hero.armorAbility != null || hero.talents.stream().flatMap(t -> t.values().stream())
-                .anyMatch(rank -> rank != 0)) {
+        if (!RogueActions.validBuild(hero)) {
             reject("build_mismatch");
             return;
         }
@@ -185,8 +220,8 @@ public final class Bridge extends WindowsGame {
     }
 
     private JSONObject status() {
-        return new JSONObject().put("phase", lost ? "terminal" : "ready")
-                .put("result", lost ? "lost" : JSONObject.NULL);
+        return new JSONObject().put("phase", lost || won ? "terminal" : "ready")
+                .put("result", won ? "won" : lost ? "lost" : JSONObject.NULL);
     }
 
     private void dispatch(Hero hero) {
@@ -211,6 +246,39 @@ public final class Bridge extends WindowsGame {
             return;
         }
         advancing = true;
+        String id = action.getString("id");
+        if (id.equals("SEARCH")) {
+            hero.search(true);
+            return;
+        }
+        if (Set.of("OPEN_CHEST", "UNLOCK", "DESCEND", "ASCEND").contains(id)) {
+            JSONArray cell = action.getJSONObject("params").getJSONArray("cell");
+            int target = origin + cell.getInt(0) + cell.getInt(1) * Dungeon.level.width();
+            if (hero.handle(target) && switch (id) {
+                case "UNLOCK" -> hero.curAction instanceof HeroAction.Unlock;
+                case "OPEN_CHEST" -> hero.curAction instanceof HeroAction.OpenChest
+                        || hero.curAction instanceof HeroAction.Interact || hero.curAction instanceof HeroAction.Attack;
+                default -> hero.curAction instanceof HeroAction.LvlTransition;
+            }) hero.next();
+            else hero.interrupt();
+            return;
+        }
+        try {
+            if (id.equals("AMULET_EXIT")) {
+                RogueActions.amuletChoice(action);
+                if (!Statistics.gameWon) { reject("unsupported_prompt"); return; }
+                won = true;
+                revision++;
+                snapshot = status().put("observation", JSONObject.NULL).put("candidates", new JSONArray())
+                        .put("mask", new JSONArray());
+                reply(null, new JSONObject(snapshot.toString()).put("outcome", "terminal"));
+                return;
+            }
+            if (RogueActions.dispatch(hero, action, origin, revision)) return;
+        } catch (IllegalStateException unsupported) {
+            reject("unsupported_prompt");
+            return;
+        }
         if (action.getJSONObject("params").has("item")) {
             inventoryAction(hero, action);
             return;
@@ -319,6 +387,7 @@ public final class Bridge extends WindowsGame {
         JSONObject observation = new JSONObject().put("player", player).put("rogue", rogue)
                 .put("elapsed_ticks", tick).put("branch", Dungeon.branch).put("revision", revision);
         observation.put("inventory", InventoryView.read(hero, revision));
+        RogueActions.observe(observation, hero);
         Vision vision = Vision.read(hero);
         observation.put("vision", vision.json());
         floor.append(observation, Dungeon.level, vision.local(Dungeon.level, hero.pos), hero.mindVisionEnemies);

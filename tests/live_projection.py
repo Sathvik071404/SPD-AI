@@ -1,11 +1,12 @@
 """Compare public projections of paired official game states in a disposable JVM."""
 
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
 
-from bridge.client import GAME, ROOT, jdk_bin
+from bridge.client import GAME, ROOT, PROFILE, jdk_bin
 from bridge.explore import Explorer
 
 
@@ -14,6 +15,7 @@ class ProjectionTest(unittest.TestCase):
         java = jdk_bin()
         jars = GAME / "app" / "*"
         with tempfile.TemporaryDirectory(prefix="spd-ai-view-") as tmp:
+            shutil.copyfile(PROFILE / "journal.dat", tmp + "/journal.dat")
             subprocess.run([java / "javac.exe", "--release", "17", "-encoding", "UTF-8",
                             "-cp", jars, "-d", "classes", *sorted((ROOT / "bridge/java").glob("*.java")),
                             *sorted((ROOT / "tests/java").glob("*.java"))], cwd=tmp, check=True, timeout=60)

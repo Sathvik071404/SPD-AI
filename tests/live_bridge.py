@@ -50,6 +50,9 @@ class LiveBridgeTest(unittest.TestCase):
             self.assertTrue(all(tuple(e["cell"]) in cells for e in obs["entities"]))
             self.assertEqual(obs["elapsed_ticks"], 0)
             player = obs["player"].copy()
+            self.assertFalse(any(player.pop("talents").values()))
+            self.assertFalse(any(player.pop("points")))
+            self.assertFalse(any(player.pop("bonus_points")))
             self.assertTrue(player.pop("armor"))
             self.assertTrue(player.pop("weapon"))
             self.assertEqual(player, {
@@ -58,7 +61,9 @@ class LiveBridgeTest(unittest.TestCase):
                 "hp": 20, "max_hp": 20, "level": 1, "floor": 1, "cell": [0, 0],
                 "hunger": "normal", "shield": 0, "rooted": False, "healing": False,
             })
-            self.assertEqual(obs["rogue"], {"invisible": False, "cloak_charge": 3, "cloak_cap": 3})
+            self.assertFalse(obs["rogue"]["cloak_active"])
+            self.assertEqual(obs["rogue"]["cloak_charge"], 3)
+            self.assertEqual(obs["rogue"]["cloak_cap"], 3)
             profile = game.directory / "profile"
             self.assertTrue((profile / "game1/game.dat").is_file())
             self.assertTrue((profile / "settings.xml").is_file())

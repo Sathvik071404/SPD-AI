@@ -145,7 +145,9 @@ Added knowledge/{rogue,supplies,enemies,bosses}.json, tests/test_knowledge.py an
 
 ## Current work
 
-Phase 5A–5C implemented on floor 1 within the limits below. Next proposed demonstration is autonomous stair descent, retaining supplies and per-floor memory.
+Tournament Phase B is partial. This section supersedes the pre-tournament architecture, limitations and scripted commands above and below. See reports/STATUS.md for current gates. Changed bridge/client.py and Java Bridge, FloorView, InventoryView, StepActions and WindowsGame. Added Headless, RogueActions and Ui. Added bridge/policy.py, bridge/benchmark.py and requirements-windows.txt. Updated tests/live_bridge.py, live_projection.py and Java FloorViewTest and VisionTest. Added tests/live_seed.py and test_integrity_audit.py.
+
+Windows unit discovery passed 30 tests. Two focused integrations passed including matched reset, checkpoint sampling and profile fingerprints. Commands and real game results are in reports/STATUS.md. The other historical live tests issue scripted commands and were not run. Do not use them for gameplay under the current policy-only rule.
 
 ## Pending work
 
@@ -216,10 +218,10 @@ Keep the normal game closed during live tests. The suite compares SHA-256 and la
 
 ## Next steps
 
-1. Re-run both suites and preserve the stop-on-sight and combat commands as separate regressions.
-2. Inspect official Hero transition routing and InterlevelScene. Add revision-bound stair input and verify depth, inventory, masks and memory on a real floor 1 → 2 transition. Keep unsupported enemies and prompts fail-closed.
-3. Exercise targeted identification, ring slots and known potion use with natural drops. Add a regression for each observed path.
-4. Cover more enemies, doors and surprise attacks, ranged options, Rogue abilities, end states and fixed progression. Freeze acquisition order and interface versions before Gymnasium or training work.
+1. Complete public actions, including ranged, item targeting, shops, alchemy and boss encounters. Port remaining live checks to checkpoint play.
+2. Verify the headless Linux worker, parity, restart and throughput before evolution. Never upload personal profiles.
+3. Train and compare isolated players on rotating matched seeds. Preserve lineage, audit evidence and failure trajectories.
+4. Require a verified Amulet victory before freezing a champion for 30+ independent evaluations.
 
 ## Agent handover protocol
 

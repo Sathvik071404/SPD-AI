@@ -137,7 +137,7 @@ public final class FloorViewTest {
         forged.getJSONObject("params").put("entity", "r0_1");
         assert !StepActions.enabled(data, forged);
         enemies.getJSONObject(0).put("type", "other");
-        assert !StepActions.enabled(StepActions.append(data), first);
+        assert StepActions.enabled(StepActions.append(data), first);
         enemies.getJSONObject(0).put("type", "snake");
         assert StepActions.enabled(StepActions.append(data), first);
         obs.getJSONObject("player").put("charmed", true);

@@ -1,6 +1,7 @@
-"""Windows-only Python 3.14 client for one disposable Shattered Pixel Dungeon JVM."""
+"""Disposable SPD worker. Windows desktop or display-free Windows/Linux training."""
 
 import hashlib
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -16,7 +17,7 @@ from .memory import SpatialMemory
 
 ROOT = Path(__file__).resolve().parents[1]
 GAME = Path.home() / "Downloads" / "ShatteredPD-v4.0.3-Windows"
-PROFILE = Path(os.environ["APPDATA"]) / ".shatteredpixel" / "Shattered Pixel Dungeon"
+PROFILE = Path(os.environ.get("APPDATA", Path.home())) / ".shatteredpixel" / "Shattered Pixel Dungeon"
 MAX_LINE = 1024 * 1024
 # Phase 1 JSON normalized with sorted keys. Whitespace and member order are immaterial.
 BUILD_SHA256 = "4afb257cde6a2d4381b22ab3b6bfc35e1c268d3e7943e5075f5c769c75236f2f"
@@ -40,13 +41,22 @@ def fixed_build(path=ROOT / "config" / "rogue_build.json"):
 def jdk_bin():
     if "SPD_AI_JDK" in os.environ:
         return Path(os.environ["SPD_AI_JDK"]).resolve() / "bin"
-    installed = sorted((Path(os.environ["ProgramFiles"]) / "Microsoft").glob("jdk-17*/bin"))
+    installed = sorted((Path(os.environ["ProgramFiles"]) / "Microsoft").glob("jdk-17*/bin")) if os.name == "nt" else []
     if installed:
         return installed[-1]
-    compiler = shutil.which("javac.exe")
+    compiler = shutil.which("javac")
     if not compiler:
-        raise RuntimeError("Set SPD_AI_JDK to the Windows JDK 17 installation directory")
+        raise RuntimeError("Set SPD_AI_JDK to the JDK 17 installation directory")
     return Path(compiler).parent
+
+
+@lru_cache(maxsize=4)
+def compile_bridge(java, jars, sources):
+    classes = tempfile.TemporaryDirectory(prefix="spd-classes-")
+    subprocess.run([java / "javac", "--release", "17", "-encoding", "UTF-8",
+                    "-cp", jars, "-d", classes.name, *(p for p, _ in sources)],
+                   check=True, timeout=60)
+    return classes
 
 
 class BridgeError(RuntimeError):
@@ -59,19 +69,25 @@ class BridgeError(RuntimeError):
 class GameClient:
     """Use as a context manager. One caller and one outstanding request per JVM."""
 
-    def __init__(self, *, game=GAME, badges=PROFILE / "badges.dat", show=False, timeout=30, local_only=False):
+    def __init__(self, *, game=GAME, badges=PROFILE / "badges.dat", show=False, timeout=30, local_only=False,
+                 headless=False):
         self.memory = SpatialMemory()
         self.local_only = local_only
         self.app = Path(game).resolve() / "app"
         self.badges = badges
         self.show = show
+        self.headless = headless
         self.timeout = timeout
         self.episode = self.revision = self.process = None
         self._seq = 0
         self._lines = queue.Queue()
 
     def __enter__(self):
-        if sys.platform != "win32" or sys.version_info[:2] != (3, 14):
+        if self.headless and self.show:
+            raise ValueError("Headless and show are mutually exclusive")
+        if sys.platform != "win32" and not (self.headless and sys.platform == "linux"):
+            raise RuntimeError("Use Windows desktop or a Linux headless worker")
+        if sys.platform == "win32" and sys.version_info[:2] != (3, 14):
             raise RuntimeError("Use Windows Python 3.14")
         if self.process is not None:
             raise RuntimeError("Create a new client for each run")
@@ -85,15 +101,18 @@ class GameClient:
         try:
             if self.badges is not None and Path(self.badges).is_file():
                 shutil.copyfile(self.badges, self.directory / "badges.dat")
+                # EntranceRoom rolls the tutorial book location outside the dungeon seed.
+                journal = Path(self.badges).with_name("journal.dat")
+                if journal.is_file():
+                    shutil.copyfile(journal, self.directory / "journal.dat")
             jars = self.app / "*"
-            sources = sorted((ROOT / "bridge" / "java").glob("*.java"))
-            subprocess.run([java / "javac.exe", "--release", "17", "-encoding", "UTF-8",
-                            "-cp", jars, "-d", "classes", *sources],
-                           cwd=self.directory, check=True, timeout=60)
+            sources = tuple((p, p.stat().st_mtime_ns) for p in sorted((ROOT / "bridge/java").glob("*.java")))
+            self.classes = compile_bridge(java, jars, sources)
             self.process = subprocess.Popen(
-                [java / "java.exe", "--enable-native-access=ALL-UNNAMED",
+                [java / "java", "--enable-native-access=ALL-UNNAMED", "-Xmx384m", "-XX:ActiveProcessorCount=2",
                  f"-Duser.home={self.directory}", f"-Dspdai.show={str(self.show).lower()}",
-                 "-cp", f"classes;{jars}", "spdai.Bridge"],
+                 f"-Dspdai.headless={str(self.headless).lower()}", "-Duser.language=en", "-Duser.country=US",
+                 "-cp", f"{self.classes.name}{os.pathsep}{jars}", "spdai.Bridge"],
                 cwd=self.directory, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 # Game logs may include private state. Keep them off the protocol.
                 stderr=subprocess.DEVNULL,
@@ -166,8 +185,9 @@ class GameClient:
         self.episode, self.revision = reply["episode"], reply["revision"]
         return reply["data"]
 
-    def reset_game(self):
-        return self._request("reset_game", config_version=self.config["config_version"])
+    def reset_game(self, seed_text=None):
+        args = {} if seed_text is None else {"seed_text": seed_text}
+        return self._request("reset_game", config_version=self.config["config_version"], **args)
 
     def get_observation(self):
         return self._request("get_observation")

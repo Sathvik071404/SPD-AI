@@ -28,16 +28,20 @@ import java.nio.file.Path;
 
 /** Hosts the release game's LWJGL3 lifecycle inside one disposable Windows directory. */
 abstract class WindowsGame extends ShatteredPixelDungeon {
+    static final boolean HEADLESS = Boolean.getBoolean("spdai.headless");
     private Path profile;
     private Thread actorThread;
 
     WindowsGame() {
-        super(new DesktopPlatformSupport());
+        super(HEADLESS ? new DesktopPlatformSupport() {
+            @Override public void updateSystemUI() {} // No window or monitor.
+        } : new DesktopPlatformSupport());
         sceneClass = Scene.class; // Idle until Python requests a new run.
     }
 
     final void launch() throws IOException {
-        if (!System.getProperty("os.name").startsWith("Windows")) {
+        String os = System.getProperty("os.name");
+        if (!os.startsWith("Windows") && !(HEADLESS && os.equals("Linux"))) {
             throw new IllegalStateException("Windows desktop required");
         }
         Package release = DesktopLauncher.class.getPackage();
@@ -52,15 +56,20 @@ abstract class WindowsGame extends ShatteredPixelDungeon {
             throw new IllegalStateException("Expected dedicated worker directory");
         }
         profile = Files.createDirectory(root.resolve("profile"));
-        Path badges = root.resolve(Badges.BADGES_FILE);
-        if (Files.exists(badges)) Files.copy(badges, profile.resolve(Badges.BADGES_FILE));
+        for (String file : new String[]{Badges.BADGES_FILE, Journal.JOURNAL_FILE}) {
+            if (Files.exists(root.resolve(file))) Files.copy(root.resolve(file), profile.resolve(file));
+        }
 
         String base = profile.toString() + "/";
         FileUtils.setDefaultFileProperties(FileType.Absolute, base);
-        Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
-        config.setPreferencesConfig(base, FileType.Absolute);
         SPDSettings.set(new Lwjgl3Preferences(new Lwjgl3FileHandle(
                 base + SPDSettings.DEFAULT_PREFS_FILE, FileType.Absolute)));
+        if (HEADLESS) {
+            new Headless().run(this);
+            return;
+        }
+        Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
+        config.setPreferencesConfig(base, FileType.Absolute);
         config.setTitle("SPD-AI | Windows 4.0.3");
         config.setWindowedMode(960, 600);
         config.setResizable(false);
@@ -89,21 +98,30 @@ abstract class WindowsGame extends ShatteredPixelDungeon {
     }
 
     /** Mirror HeroSelectScene's start button after checking the release class gate. */
-    final void startRogue() {
+    final void startRogue(String seed) {
         if (!HeroClass.ROGUE.isUnlocked() || GamesInProgress.gameExists(1)) {
             throw new IllegalStateException("Unavailable class or occupied slot");
         }
         GamesInProgress.selectedClass = HeroClass.ROGUE;
         GamesInProgress.curSlot = 1;
         Dungeon.daily = Dungeon.dailyReplay = false;
+        // The victory check belongs to HeroSelectScene's UI. Keep seed conversion in Dungeon.
+        SPDSettings.customSeed(seed);
         Dungeon.initSeed();
         ActionIndicator.clearAction();
         InterlevelScene.mode = InterlevelScene.Mode.DESCEND;
         Game.switchScene(InterlevelScene.class);
     }
 
+    @Override protected void switchScene() {
+        super.switchScene();
+        // Do not interleave the loading scene's visual updates with seeded generation.
+        if (scene instanceof InterlevelScene) Headless.finishLoading();
+    }
+
     @Override public final void render() {
-        super.render();
+        if (HEADLESS) step();
+        else super.render();
         if (stopping()) {
             finish();
             return;
@@ -115,13 +133,15 @@ abstract class WindowsGame extends ShatteredPixelDungeon {
             KeyEvent.processKeyEvents();
             return;
         }
+        if (Statistics.gameWon) { idleFrame(); return; }
         if (!(scene instanceof GameScene)) {
             idleFrame();
             return;
         }
         // Actor.process parks on its thread monitor while the hero owns the turn.
         // Actor.processing() remains true at that boundary.
-        if (actorThread == null) {
+        if (actorThread == null || !actorThread.isAlive()) {
+            actorThread = null;
             Thread[] threads = new Thread[Thread.activeCount() + 8];
             Thread.enumerate(threads);
             for (Thread thread : threads) {
@@ -141,6 +161,7 @@ abstract class WindowsGame extends ShatteredPixelDungeon {
         }
     }
 
+    abstract void awaitInput();
     abstract boolean stopping();
     abstract void idleFrame();
     abstract void readyFrame(Hero hero);

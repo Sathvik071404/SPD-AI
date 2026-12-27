@@ -35,7 +35,8 @@ final class FloorView {
             case WATER -> "water";
             case DOOR -> "door";
             case OPEN_DOOR -> "open_door";
-            case LOCKED_DOOR, HERO_LKD_DR, CRYSTAL_DOOR -> "locked_door";
+            case LOCKED_DOOR, HERO_LKD_DR -> "locked_door";
+            case CRYSTAL_DOOR -> "crystal_door";
             case ENTRANCE, ENTRANCE_SP -> "stairs_up";
             case EXIT, UNLOCKED_EXIT -> "stairs_down";
             case LOCKED_EXIT -> "locked_exit";
@@ -86,6 +87,8 @@ final class FloorView {
             if (heap != null && heap.seen && !heap.hidden && heap.peek() != null) {
                 boolean loose = heap.type == Heap.Type.HEAP || heap.type == Heap.Type.FOR_SALE;
                 tile.put(loose ? "item" : "container", heap.title());
+                if (heap.type == Heap.Type.LOCKED_CHEST) tile.put("requires", "golden");
+                if (heap.type == Heap.Type.CRYSTAL_CHEST) tile.put("requires", "crystal");
                 if (heap.type == Heap.Type.HEAP) tile.put("loot", InventoryView.describe(heap.peek()));
                 if (loose && heap.peek() instanceof Torch) tile.put("item_kind", "torch");
             }

@@ -56,9 +56,7 @@ final class StepActions {
             JSONObject params = new JSONObject().put("entity", enemy.getString("handle"))
                     .put("cell", enemy.getJSONArray("cell"));
             actions.put(new JSONObject().put("id", "ATTACK").put("params", params));
-            String type = enemy.getString("type");
-            mask.put(distance == 1 && visible.containsKey(target) && !player.getBoolean("charmed")
-                    && (type.equals("rat") || type.equals("snake")));
+            mask.put(distance == 1 && visible.containsKey(target) && !player.getBoolean("charmed"));
         }
         for (Object value : obs.getJSONArray("cells")) {
             JSONObject tile = (JSONObject) value;
@@ -79,6 +77,38 @@ final class StepActions {
         }
         if (obs.has("inventory")) {
             ItemActions.append(obs.getJSONObject("inventory"), player, threatened, actions, mask);
+            if (player.has("talents")) {
+                RogueActions.append(obs, actions, mask);
+                actions.put(new JSONObject().put("id", "SEARCH").put("params", new JSONObject()));
+                mask.put(true);
+                JSONObject keys = obs.getJSONObject("inventory").getJSONObject("local_keys");
+                for (Object value : obs.getJSONArray("cells")) {
+                    JSONObject tile = (JSONObject) value;
+                    Cell target = Cell.of(tile);
+                    if (!tile.getBoolean("visible") || occupied.contains(target) || tile.has("item")
+                            || Math.max(Math.abs(target.x - here.x), Math.abs(target.y - here.y)) > 1) continue;
+                    String terrain = tile.getString("terrain");
+                    String id = tile.has("container") ? "OPEN_CHEST" : switch (terrain) {
+                        case "stairs_down" -> "DESCEND";
+                        case "stairs_up" -> "ASCEND";
+                        case "locked_door", "crystal_door", "locked_exit" -> "UNLOCK";
+                        default -> "";
+                    };
+                    if (id.isEmpty()) continue;
+                    String key = tile.optString("requires");
+                    if (id.equals("UNLOCK")) key = switch (terrain) {
+                        case "locked_exit" -> "worn";
+                        case "crystal_door" -> "crystal";
+                        default -> "iron";
+                    };
+                    boolean stairs = id.equals("DESCEND") || id.equals("ASCEND");
+                    actions.put(new JSONObject().put("id", id).put("params", new JSONObject()
+                            .put("cell", tile.getJSONArray("cell"))));
+                    mask.put((key.isEmpty() || keys.optInt(key) > 0) && !tile.has("plant")
+                            && (!stairs || (!threatened && !player.getBoolean("rooted")))
+                            && (!id.equals("ASCEND") || player.getInt("floor") > 1));
+                }
+            }
         }
         return snapshot.put("candidates", actions).put("mask", mask);
     }

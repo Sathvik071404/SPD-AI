@@ -10,9 +10,25 @@ Completed the first [enemy](../knowledge/enemies.json), [boss](../knowledge/boss
 
 | Gate | Evidence |
 |---|---|
-| B | In progress. Initial disposable, display-free Rogue reset succeeded with a set seed. No gameplay decision submitted. |
+| B | Partial. Windows display-free parallel play and real descent to depth 3 verified. |
 | Tournament | No training or completed matches yet. |
 | M1–M6 | None established. |
 | D | Locked until a verified neural champion reaches depth 26 and wins via the Amulet. |
 
 Run from the checkout with Windows Python 3.14. Do not run the historical scripted demonstrations as tournament players. No credentials, personal badges or external game packages belong here.
+
+## Phase B · Seed and throughput checks
+
+Use the release package and JDK in AGENTS.md. The client copies earned badges and the journal to disposable storage. EntranceRoom.placeEarlyGuidePages uses a separate random generator when the introduction is unread. This can affect grass and sight. Use the same journal with the introduction already read. No RNG override. The launcher passes a custom seed through SPDSettings before Dungeon.initSeed. The official jars remain unchanged.
+
+~~~powershell
+$python = '.\.venv\Scripts\python.exe'
+& $python -m pip install -r requirements-windows.txt
+& $python -B -m unittest discover -s tests -v
+& $python -B -m unittest discover -s tests -p 'live_[ps]*.py' -k SeedTest -k ProjectionTest -v
+& $python -B -m bridge.benchmark --steps 600 --seed FOO-BAR-BAZ
+~~~
+
+30 unit tests and both focused integrations passed. The isolated Java fixture compared whole floor 1 terrain arrays for equal and different seed codes. Two fresh headless workers and a desktop worker agreed on visible starting cells for ABC-DEF-GHI. Eight checkpoint decisions per worker were independently recomputed. The benchmark used the initial untrained PyTorch actor with trainable action biases, public BFS features and masked sampling. Checkpoint SHA-256 was 72b3bf8768c28b31c180fcbf0036367479af48841ad91ed646a051ca21cfef6e. Two workers took 83 and 332 actions and died on floors 1 and 3 at 89.46 aggregate inputs/s including startup. The second picked up 12 times, descended twice, used two supplies and purchased a talent. Earlier pre-journal trials also exercised unlock, chest and cloak actions. These trials do not measure learned skill.
+
+Add --show for one desktop spectator. The headless adapter drives real game updates with graphics stubs. Linux execution, full event parity, advanced prompts, bosses and victory handling remain unverified. Legacy scripted gameplay regressions were excluded. No training, Kaggle job or champion yet.
