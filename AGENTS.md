@@ -21,7 +21,7 @@ These restrictions apply to every coding agent, including development, tests, ex
 - Rogue only, Assassin only, Smoke Bomb only. Enforce the exact JSON targets. Never silently alter the build, randomize selections, exceed ranks, allocate alternatives or inject progression.
 - Never expose unseen enemies, secret terrain, hidden traps, unrevealed items, private stats or unexplored information through observations, masks, rewards, errors, logs or terminal data.
 - Verify mechanics in the pinned source and supplied references. Label unresolved behavior. No generic LLM gameplay training.
-- Preserve original game files, personal saves, badges and preferences. Keep upstream sources, local screenshots and packaged binaries outside Git.
+- Preserve original game files, personal saves, badges and preferences. Keep upstream sources, local screenshots and packaged binaries outside Git. User authorized uploading the pinned 4.0.3 `app/` files, `bridge/` + `config/`, current policy checkpoint, and private copies of `badges.dat` + `journal.dat` solely to the user's **private** Kaggle dataset/kernel for parallel headless Linux training (never public, never committed to Git).
 - Keep `main` at Phase 1 checkpoint `ea0b58716f7a0d0485a49c964d6b25c41e5de17e`. Develop and push each meaningful milestone to [origin/spd-ai-windows](https://github.com/Sathvik071404/SPD-AI/tree/spd-ai-windows). Check status first, stage only intended files and verify the remote. Preserve unrelated work and history.
 
 ## Technology stack
@@ -241,3 +241,46 @@ Every coding agent must follow this sequence.
 ### Phase B · Ranged actions
 
 Changed bridge/java/{Bridge,InventoryView,ItemActions,StepActions}.java, bridge/{benchmark,policy}.py, tests/java/InventoryTest.java and reports/STATUS.md. Repeated the documented benchmark, unit discovery and focused checks. 30 unit and two focused tests passed. Use the new ranged.pt actor with these descriptors. Older actor dimensions differ. Natural wand use and upgrade confirmation still need live checks.
+
+### Playbook-informed policy and PPO trainer
+
+Expanded `bridge/policy.py` (32 public state floats, `BUY` + 16 playbook-derived candidate descriptors, and the fixed Lv 2–30 `TALENT_ORDER` matching `config/rogue_build.json` verbatim), added pure-PyTorch masked PPO trainer `bridge/train.py`, updated `bridge/benchmark.py` default checkpoint to `checkpoints/playbook_ppo.pt`, and added `tests/test_policy_train.py`. Left `config/rogue_build.json`, `checkpoints/initial.pt`, and `checkpoints/ranged.pt` unchanged. No new pip packages installed (uses existing `torch 2.16.0+cpu` and stdlib).
+
+Verified on Windows Python 3.14.11:
+- `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v`: 33 tests passed.
+- `.\.venv\Scripts\python.exe -B -m unittest tests.live_projection -v`: passed (including `FloorViewTest`, `VisionTest`, `ShopTest`).
+- `.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p 'live_seed.py' -v`: passed (matched headless+desktop starts, `audit_public`, deterministic replay, profile fingerprint unchanged).
+- Baseline eval vs 6-update PPO training (`4` workers, `max_steps=400`, held-out `EVAL_SEEDS`, zero faults across 32 runs, `204-211` steps/s on 4 workers): held-out greedy `mean_return` improved `-0.562 -> -0.235`, `defeats` `20 -> 29`, `mean_depth` `2.25 -> 2.25`, `wins` `0`.
+- `.\.venv\Scripts\python.exe -B -m bridge.benchmark --checkpoint checkpoints/playbook_ppo.pt --steps 600 --seed FOO-BAR-BAZ`: both workers reached floors `[1, 2, 3]` at `117.19` steps/s (`9a81a7ea...`).
+
+Reconciled discrepancies vs supplied v4.0.4 playbooks against pinned 4.0.3 (932): Cached Rations min depths `2/4/6`, SoU enchant erasure `10/20/40/80/100%` (+4..+8), Smoke Bomb `Hasty Retreat 4` / cost ~`30`, Prep KO strictly `<`. Unresolved bridge gaps: `SupplyRation` is not matched by `InventoryView`'s `item.getClass() == Food.class`, plus `WndResurrect`, alchemy, NPC quests, Dwarven Vault, selling/dropping, and Linux headless parity. Existing uncommitted Java/test changes (`BossActions.java`, `ShopActions.java`, `ShopTest.java`, `RogueActionsTest.java`) were left intact. No commit/push made yet.
+
+### Evolutionary tournament (`bridge/evolve.py`)
+
+Added `bridge/evolve.py` (matched rotating seeds, elitism, Gaussian mutation, culling/deleting losing `.pt` files, on-policy PPO on the leader's own trajectories, held-out `EVAL_SEEDS` promotion gate) plus `test_mutate_and_rank` in `tests/test_policy_train.py`.
+
+Run 1 (`--generations 10 --pop-size 6 --elites 2 --matches 2 --sigma 0.03 --workers 4 --max-steps 500`, 28,019 real steps, 3 `timeout` faults discarded in gens 4–6): regressed vs `playbook_ppo.pt` (`PRE_EVOLVE` greedy `depth=2.75, ret=-0.083, defeats=45` vs gen 10 `depth=2.5, ret=-0.262, defeats=27`) because `matches=2` RNG noise killed `g0_c0` in gen 1 and `sigma=0.03` drifted weights. Patched `bridge/evolve.py` to evaluate and seed `best_eval_score` from `--init` at gen 0 so `champion.pt` cannot regress below baseline, and tightened defaults to `matches=3`, `sigma=0.008`, `max_steps=600`.
+
+Run 2 (`--generations 6 --pop-size 6 --elites 2 --matches 3 --sigma 0.008 --workers 4 --max-steps 600 --ppo-epochs 2 --eval-every 2 --eval-steps 600`, log `checkpoints/tournament_v2.jsonl`): baseline `playbook_ppo.pt` `eval_ok=3, depth=2.67, ret=-0.312, defeats=29, eval_faults={timeout:1}`; gen 2 promoted `g1_m1` (`depth=3.0, ret=-0.185, defeats=32`, training `max_depth=4`); gen 6 promoted `g5_m1` (`eval_ok=3, depth=2.67, ret=-0.049, defeats=27`; training `leader_depth=3.33, max_depth=4, defeats=42, ret=-0.0128`). Sequential and 4-worker follow-up checks on all 4 `EVAL_SEEDS` with `champion.pt` completed cleanly (`0` timeouts across 16 runs).
+
+Added `SPD_AI_GAME` and `SPD_AI_PROFILE` env overrides in `bridge/client.py` so Kaggle headless Linux workers reuse the exact same bridge without altering Windows defaults.
+
+### v2–v3 Swarm Audit, Fixes, Kaggle Parity & Batches 3–4
+
+Read-only swarm (`inspector`, `reviewer`, `kaggle`) diagnosed floor 2–4 bottlenecks, reward hacks, and Kaggle Linux readiness:
+- **Java fixes:** `InventoryView.java` (`SupplyRation`, cooked `Food` subclasses excluding raw `MysteryMeat`, `PotionOfInvisibility`/`Haste`/`Purity`, `ScrollOfMagicMapping`, skip visibly empty `0/` wands while preserving `null` unknown status), `ItemActions.java` (removed `effects.length() == 0` blocker on `IDENTIFY`/`UPGRADE`, battery-eatable `supply_ration`, `READ`/`EAT`/`DRINK` verbs), `FloorView.java` (removed `!sensed.contains(mob)` so Mind Vision never hides local enemies), `Ui.java` (`cellPrompt()` returns `null` for `SmokeBomb` safety), `Headless.java` (`finishLoading()` 10s timeout; kept `getDensity() = Float.POSITIVE_INFINITY` after `Game.java:92` NPE check), `Bridge.java` (`watchDefeat` on `PREPARED_STRIKE`/`THROW`/`ZAP`).
+- **Python fixes:** `bridge/policy.py` (`STATE_DIM=48` adding nearest enemy, equipped gear, and identified supply counts; fixed `torch_dark` to check `"light"`, closed `door_adj`, `SEARCH` repeat penalty, `DESCEND=7, OPEN_DOOR=0, SEARCH=-5, WAIT=-4, ASCEND=-10, UNEQUIP=-10, repeated=-3` with `min(50, visits)/10`, `blocked=-16`, revision-independent `fkey` with `cell=None` for `ZAP`), `bridge/train.py` (12 disjoint `EVAL_SEEDS`, HP tax `-0.20`, depth `+0.06`, `missile` pickup exclusion, once-per-item `EQUIP`, `-0.02` `ASCEND`/`UNEQUIP` penalty, `-0.0025` stagnation tax after 180 steps without new depth, `no_tick` failure check, `gamma=0.995`, clamped log-ratio, `ent_coef=0.002`, `JSONDecodeError`/`RuntimeError` fault handling, `top_actions`/`budget` logging), `bridge/evolve.py` (relative per-tensor mutation, complete-match ranking priority, pre-PPO leader copy, stricter eval gate). `bridge/benchmark.py` default switched to `checkpoints/v2_champion.pt`.
+- **Verified tests:** `34/34` unit tests, `ProjectionTest` (`FloorViewTest`/`VisionTest`/`InventoryTest`/`ShopTest`), and `SeedTest` passed.
+- **Kaggle v1 (verified Linux headless parity):** Private `spd-ai-private-403` (`4 vCPUs / 30.3 GB RAM, Python 3.13.18, JDK 21`); `PARITY_OK` on `ABC-DEF-GHI`; bench `w=2: 41.8, w=4: 53.9, w=8: 53.4, w=12: 50.0` (`SELECTED_WORKERS=4`); `140,624` real Linux steps (`85.3` clean steps/s, `max_depth=4` on 7 gens, crashed gen 22 on unhandled `JSONDecodeError`, now fixed). Saved `checkpoints/champion_kaggle.pt` (old 32-dim schema, 0 promotions) and `checkpoints/tournament_kaggle.jsonl`.
+- **Local `v8` (`bridge.evolve`, 30 gens from `champion_kaggle_v5.pt`, `26m52s`, `checkpoints/tournament_v8_local.jsonl`) — NEW #1 `checkpoints/v8_champion.pt`:** H2H winner `champion_kaggle_v5.pt` (`12/12, 2.17, -0.884, 95` vs `v7_champion.pt` `11/12, 2.00, -0.875, 101, timeout=1`; gen-0 rerun `12/12, 2.50, -0.742, 128`). Gen 25 promoted `g24_m3`: **`12/12, depth=2.58, ret=-0.791, defeats=117, budget=0, faults={}`**. Gen 29 train hit **`max_depth=5` (Goo!) with `70` defeats across 3 seeds (`23.3`/run)**; gen 30 survivor `g29_m0` averaged **`depth=3.67`**. Kaggle v5 (`40` gens w/ `lure_step` cues) running/completing separately (`champion_kaggle_v6.pt`). See `RESUME.md`.
+- **Local results (4 workers, policy-only):**
+  - `v2_ppo` (`73,348` steps, peak `268.3` steps/s): return `-0.712 -> -0.385`, defeats `97 -> 116`, uncovered `OPEN_DOOR`/`DESCEND`/`ZAP`/`SEARCH` loops.
+  - `v2d_ppo` (`63,057` steps): audit exposed stairs yo-yo (`DESCEND/ASCEND`) and Dagger toggle (`UNEQUIP/EQUIP`) reward hacks; closed in v3.
+  - `v3_ppo` Batch 3 (`63,963` steps, peak `237.8` steps/s): hit **floor 5 (Goo)** on updates 11–12; 12-seed greedy eval `depth 2.08 -> 2.17`, `defeats 110 -> 119`.
+  - `v3_ppo` Batch 4 (`104,581` steps, peak `237.9` steps/s, `vf_loss 0.02655 -> 0.00290`, `max_depth=5` on u3/u5): 12-seed greedy eval peaked at **`depth=2.55, defeats=188/11` (`17.1` kills/run) on u8**, ending at `depth=2.25, defeats=162/12` (`13.5` kills/run, `0` faults, `3` full 1000-step survivals). Copied to `checkpoints/v3_champion.pt`.
+
+Unresolved: `timeout` faults remain (~1–3/16 eps under 4 concurrent JVMs), `unsupported_prompt` occurred twice (rare), entropy crept to `1.20` (try `--ent-coef 0.0` / lower `lr` next), and remaining bridge gaps include `WndResurrect`, alchemy, NPC quests, Dwarven Vault, and selling/dropping. No commit/push made yet.
+
+### Offline work verified on resumption
+
+Preserved the local v8 branch changes in bridge/{benchmark,client,policy,train,evolve}.py, bridge/java/{Bridge,FloorView,Headless,InventoryView,ItemActions,StepActions,Ui,BossActions,ShopActions}.java, tests/{live_projection,test_integrity_audit,test_policy_train}.py and tests/java/{RogueActionsTest,ShopTest}.java. Added RogueActionsTest to projection discovery. Repeated the STATUS unit and focused integration commands (34 and 2 passed), then live_projection.py with all four fixtures (passed). The offline RESUME.md is a local historical handoff. Do not publish private profiles or training credentials. Verify new evaluations against actual JSONL logs.

@@ -36,3 +36,43 @@ Add --show for one desktop spectator. The headless adapter drives real game upda
 ### Ranged checkpoint
 
 The same 600-action command now initializes ranged.pt (SHA-256 c48c32fbdaed9d0bd4e91eb5ef2fb761a5d36dfc4939755d56586c0b8c49dd40). Two real runs made 3 and 5 THROW requests and lost on floors 1 and 2. The action counts do not establish hits. THROW and ZAP bind current item, hostile handle and visible cell to the displayed selector. UPGRADE targets identified gear via WndBag and the WndUpgrade button. The fixture covers candidate masking, charge availability and unknown potion/scroll handling. No natural wand or upgrade confirmation yet. Inventory now includes visible energy and lost inventory status.
+
+### Playbook-informed PPO (`playbook_ppo.pt`)
+
+Encoded both supplied v4.0.x guides (reconciled against pinned 4.0.3 code 932) into `bridge/policy.py` (32-float public state, `BUY` + 16 public playbook descriptors, Lv 2–30 `TALENT_ORDER` matching `config/rogue_build.json`) and added pure-PyTorch masked PPO trainer `bridge/train.py`. Older `initial.pt` and `ranged.pt` remain untouched on disk with previous tensor shapes.
+
+~~~powershell
+$python = '.\.venv\Scripts\python.exe'
+& $python -B -m unittest discover -s tests -v
+& $python -B -m unittest tests.live_projection -v
+& $python -B -m unittest discover -s tests -p 'live_seed.py' -v
+& $python -B -m bridge.train --out checkpoints/playbook_ppo.pt --log checkpoints/playbook_ppo.jsonl --updates 6 --episodes-per-update 4 --workers 4 --max-steps 400 --eval-every 6 --seed 314
+& $python -B -m bridge.benchmark --checkpoint checkpoints/playbook_ppo.pt --steps 600 --seed FOO-BAR-BAZ
+~~~
+
+33 unit tests, `ProjectionTest` (including `ShopTest`), and `SeedTest` passed. Across 24 training episodes (7,265 steps, 105–211 steps/s on 4 headless Windows workers, 0 faults), training hit depth 3 (`max_depth=3`, up to 42 defeats/update). On the 4 held-out `EVAL_SEEDS` (greedy): baseline `playbook_init.pt` scored `mean_depth=2.25`, `mean_return=-0.562`, `defeats=20`, `wins=0`, `faults={}`; after 6 updates `playbook_ppo.pt` (SHA-256 `9a81a7ea6d3cc174122e25451b14539d5ef4b1d1feaf2de64206a61cd2c6e576`) scored `mean_depth=2.25`, `mean_return=-0.235`, `defeats=29`, `wins=0`, `faults={}`. On `bridge.benchmark --seed FOO-BAR-BAZ --steps 600`, both workers reached `[1, 2, 3]` at `117.19` steps/s.
+
+Next: run longer `--resume` PPO training (plus `--sparse-only` ablation), fix `SupplyRation` recognition in `InventoryView.java`, and add remaining bridge actions (Ankh, alchemy, quests, Dwarven Vault, selling/dropping).
+
+### Local evolutionary tournament (`bridge/evolve.py`, run 1)
+
+Added `bridge/evolve.py` (matched rotating seeds, elitism, deleting killed `.pt` files in `checkpoints/pop/`, Gaussian mutation, on-policy PPO strictly on the leader's own trajectories, disjoint `EVAL_SEEDS` promotion gate).
+
+Run 1 (`--init checkpoints/playbook_ppo.pt --generations 10 --pop-size 6 --elites 2 --matches 2 --workers 4 --max-steps 500 --sigma 0.03 --ppo-epochs 2 --eval-every 2 --eval-steps 600`): 28,019 real steps across 120 training + 20 eval runs (`44–220` steps/s; 3 `timeout` faults discarded cleanly in gens 4–6, causing 30s waits).
+- `PRE_EVOLVE` (`playbook_ppo.pt`, 600 steps, greedy): `eval_mean_depth=2.75`, `eval_mean_return=-0.083`, `eval_defeats=45`, `eval_wins=0`.
+- `gen 10` leader (`g9_e0`, greedy): `eval_mean_depth=2.5`, `eval_mean_return=-0.262`, `eval_defeats=27`, `eval_wins=0`.
+- **Finding:** `sigma=0.03` + `matches=2` caused RNG selection noise (killed `g0_c0` parent in gen 1) and drifted below `playbook_ppo.pt`; `best_eval_score` previously started at `None`, allowing gen 2 to overwrite `champion.pt` below baseline. Patched `bridge/evolve.py` to gate promotions on the gen-0 baseline eval of `--init` and lowered defaults to `matches=3`, `sigma=0.008`, `max_steps=600`.
+
+Run 2 (`--generations 6 --pop-size 6 --elites 2 --matches 3 --workers 4 --max-steps 600 --sigma 0.008 --ppo-epochs 2 --eval-every 2 --eval-steps 600`, `checkpoints/tournament_v2.jsonl`): baseline `playbook_ppo.pt` `eval_ok=3, depth=2.67, ret=-0.312, defeats=29, faults={timeout:1}`; gen 2 promoted `g1_m1` (`depth=3.0, ret=-0.185, defeats=32`, train `max_depth=4`); gen 6 promoted `g5_m1` (`depth=2.67, ret=-0.049, defeats=27`, train `leader_depth=3.33, max_depth=4, defeats=42, ret=-0.0128`). Follow-up 4-worker × 3-round diagnostic on `champion.pt` finished `12/12` runs in `21s` with `0` timeouts. Added `SPD_AI_GAME` and `SPD_AI_PROFILE` env overrides in `bridge/client.py` for private Kaggle Linux headless workers.
+
+### Kaggle Linux Parity & Local v3 Batches 3–4
+
+- **Kaggle v1 (`tournament_kaggle.jsonl`, pre-fix 32-dim):** Linux `PARITY_OK` on `ABC-DEF-GHI` (`4 vCPUs / 30.3 GB RAM, Python 3.13.18, JDK 21`); `SELECTED_WORKERS=4` (`w=2: 41.8, w=4: 53.9, w=8: 53.4, w=12: 50.0`). Ran `140,624` real steps (`85.3` clean steps/s, `max_depth=4` on 7 gens) before gen-22 `JSONDecodeError` crash (now handled in `bridge/train.py`).
+- **v2/v3 fixes verified:** `34/34` unit tests, `ProjectionTest`, and `SeedTest` passed. Resolved blocked `IDENTIFY`/`UPGRADE`, `SupplyRation`/foods/safe potions/scrolls, Mind Vision hiding local mobs, `SmokeBomb` null prompt, ranged/prep `defeatListener`, 48-float public state, `DOOR`/`DESCEND`/`ZAP`/`SEARCH`/`WAIT` loops, stairs/Dagger yo-yo reward hacks, and revision-scoped `failed_key`.
+- **Local `v3_ppo` Batch 3 (`63,963` steps, peak `237.8` steps/s):** Hit **floor 5 (Goo)** on u11–u12; 12-seed greedy eval `depth 2.08 → 2.17`, `defeats 110 → 119`.
+- **Local `v3_ppo` Batch 4 (`104,581` steps, peak `237.9` steps/s, `vf_loss 0.02655 → 0.00290`, `max_depth=5` on u3/u5):** 12-seed greedy eval peaked at **`depth=2.55, defeats=188/11` (`17.1`/run)** on u8, finishing at `depth=2.25, defeats=162/12` (`13.5`/run, `0` faults, `3` full 1,000-step survivals). Saved as `checkpoints/v3_champion.pt`.
+- **Local `v8` COMPLETE (`30` gens from `champion_kaggle_v5.pt`, `26m52s`) → NEW #1 `checkpoints/v8_champion.pt`:** gen 25 (`g24_m3`) hit **`12/12, depth=2.58, ret=-0.791, defeats=117, budget=0, faults={}`** (gen 29 train: **`max_depth=5`, `70` defeats/3 seeds**; gen 30 survivor: **`depth=3.67`**). Kaggle v4 (`champion_kaggle_v5.pt`) beat `v7_champion.pt` in H2H; Kaggle v5 (`40` gens w/ `lure_step`) pushed separately. See `RESUME.md`.
+
+## Resume audit
+
+The local tournament_v8_local.jsonl ends at generation 30. Generation 25 promoted g24_m3 with 12 valid benchmark episodes, zero victories, mean depth 2.58, return -0.791, 117 defeats counted and zero evaluation faults. Generation 29 recorded maximum depth 5. Generation 30 had a timeout. This does not verify Goo's defeat. Kaggle's kernel was running on first check. 34 unit and two focused integrations passed. The extra Rogue action fixture passed alongside shop, projection and vision checks.

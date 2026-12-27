@@ -90,7 +90,7 @@ final class Ui {
             if (value instanceof CellSelector selector && selector.exists && selector.isActive()
                     && selector.enabled && selector.listener != null) return selector.listener.prompt();
         }
-        throw new IllegalStateException();
+        return null;
     }
 
     static void target(String expectedPrompt, int cell) {

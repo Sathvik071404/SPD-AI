@@ -17,7 +17,10 @@ final class Headless {
             var field = com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene.class.getDeclaredField("thread");
             field.setAccessible(true);
             Thread loader = (Thread) field.get(null);
-            if (loader != null) loader.join();
+            if (loader != null) {
+                loader.join(10000);
+                if (loader.isAlive()) throw new IllegalStateException("Loader timeout");
+            }
         } catch (ReflectiveOperationException | InterruptedException e) {
             throw new IllegalStateException("Loader unavailable", e);
         }

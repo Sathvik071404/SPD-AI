@@ -65,21 +65,25 @@ final class ItemActions {
                             || (!upgrade && (kind.equals("potion") || kind.equals("scroll"))))) continue;
                     actions.put(new JSONObject().put("id", upgrade ? "UPGRADE" : "IDENTIFY").put("params", new JSONObject()
                             .put("item", item.getString("handle")).put("target", target.getString("handle"))));
-                    mask.put(!threatened && player.getJSONArray("effects").length() == 0);
+                    mask.put(!threatened);
                 }
                 continue;
             }
             if (use.isEmpty() || !item.getBoolean("identified")) continue;
             boolean injured = player.getInt("hp") < player.getInt("max_hp") && !player.getBoolean("healing");
             boolean food = category.equals("food");
+            boolean scroll = category.equals("scroll");
             boolean allowed = switch (use) {
-                case "ration", "small_ration", "pasty" -> !threatened && !player.getString("hunger").equals("normal");
+                case "ration", "small_ration", "pasty", "food" -> !threatened && !player.getString("hunger").equals("normal");
+                case "supply_ration" -> !threatened;
                 case "healing" -> injured;
                 case "dew" -> injured && item.getInt("drops") > 0;
-                case "strength" -> !threatened;
+                case "strength", "magic_mapping" -> !threatened;
+                case "invisibility", "haste", "purity" -> true;
                 default -> false;
             };
-            actions.put(new JSONObject().put("id", "USE_ITEM").put("params", params.put("verb", food ? "EAT" : "DRINK")));
+            String verb = scroll ? "READ" : food ? "EAT" : "DRINK";
+            actions.put(new JSONObject().put("id", "USE_ITEM").put("params", params.put("verb", verb)));
             mask.put(allowed);
         }
     }

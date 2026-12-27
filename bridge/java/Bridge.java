@@ -44,6 +44,7 @@ public final class Bridge extends WindowsGame {
     private Signal.Listener<String> defeatListener;
     private volatile boolean defeated;
     private boolean advancing;
+    private final ShopActions shop = new ShopActions();
     private boolean lost;
     private boolean won;
     private float lastTick;
@@ -148,6 +149,7 @@ public final class Bridge extends WindowsGame {
 
     @Override void readyFrame(Hero hero) {
         if (pending == null) return;
+        if (advancing && shop.waitForDialog()) return;
         if (!RogueActions.validBuild(hero)) {
             reject("build_mismatch");
             return;
@@ -162,6 +164,7 @@ public final class Bridge extends WindowsGame {
             String outcome = destination < 0 || hero.pos == destination ? "applied" : "blocked";
             destination = -1;
             JSONObject result = new JSONObject(snapshot.toString());
+            if (shop.purchaseFailed(previous, result)) outcome = "blocked";
             if (used != null) {
                 int spent = InventoryView.total(previous.getJSONObject("observation").getJSONObject("inventory"), used)
                         - InventoryView.total(snapshot.getJSONObject("observation").getJSONObject("inventory"), used);
@@ -206,6 +209,12 @@ public final class Bridge extends WindowsGame {
 
     @Override void blockedFrame(Hero hero) {
         if (pending == null) return;
+        try {
+            if (advancing && hero.isAlive() && shop.confirm(hero)) return;
+        } catch (IllegalStateException unsupported) {
+            reject("unsupported_prompt");
+            return;
+        }
         if (hero.isAlive() || WndResurrect.instance != null) {
             reject("unsupported_prompt");
             return;
@@ -276,6 +285,8 @@ public final class Bridge extends WindowsGame {
                 reply(null, new JSONObject(snapshot.toString()).put("outcome", "terminal"));
                 return;
             }
+            if (shop.dispatch(hero, action, origin, snapshot.getJSONObject("observation"))) return;
+            if (id.equals("PREPARED_STRIKE")) watchTargetDefeat(action.getJSONObject("params"));
             if (RogueActions.dispatch(hero, action, origin, revision)) return;
         } catch (IllegalStateException unsupported) {
             reject("unsupported_prompt");
@@ -283,6 +294,7 @@ public final class Bridge extends WindowsGame {
         }
         if (action.getJSONObject("params").has("item")) {
             try {
+                if (id.equals("THROW") || id.equals("ZAP")) watchTargetDefeat(action.getJSONObject("params"));
                 inventoryAction(hero, action);
             } catch (IllegalStateException unsupported) {
                 reject("unsupported_prompt");
@@ -353,6 +365,28 @@ public final class Bridge extends WindowsGame {
         }
     }
 
+    private void watchDefeat(String mobName) {
+        String expected = Messages.capitalize(Messages.get(Char.class, "defeat", mobName));
+        defeated = false;
+        defeatListener = message -> {
+            if (expected.equals(message)) defeated = true;
+            return false;
+        };
+        GLog.update.add(defeatListener);
+    }
+
+    private void watchTargetDefeat(JSONObject params) {
+        String handle = params.optString("entity");
+        if (handle.isEmpty() || snapshot == null) return;
+        for (Object value : snapshot.getJSONObject("observation").getJSONArray("entities")) {
+            JSONObject entity = (JSONObject) value;
+            if (handle.equals(entity.optString("handle"))) {
+                watchDefeat(entity.getString("label"));
+                return;
+            }
+        }
+    }
+
     private void attack(Hero hero, JSONArray xy) {
         int cell = origin + xy.getInt(0) + xy.getInt(1) * Dungeon.level.width();
         // Only reached after matching the entire public candidate, including its handle.
@@ -370,13 +404,7 @@ public final class Bridge extends WindowsGame {
         }
         // Char.attack publishes this exact message only for a visible hero defeat of an enemy.
         // Never forward the general log or infer death from a disappearing sprite.
-        String expected = Messages.capitalize(Messages.get(Char.class, "defeat", mob.name()));
-        defeated = false;
-        defeatListener = message -> {
-            if (expected.equals(message)) defeated = true;
-            return false;
-        };
-        GLog.update.add(defeatListener);
+        watchDefeat(mob.name());
         advancing = true;
         hero.next();
     }

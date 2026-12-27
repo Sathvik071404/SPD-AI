@@ -5,16 +5,26 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.*;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.ChargrilledMeat;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
-import com.shatteredpixel.shatteredpixeldungeon.items.food.SmallRation;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.FrozenCarpaccio;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.MeatPie;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Pasty;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.PhantomMeat;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.SmallRation;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.StewedMeat;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.SupplyRation;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.Key;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfInvisibility;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfPurity;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfMagicMapping;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.Spell;
 import com.shatteredpixel.shatteredpixeldungeon.items.stones.Runestone;
@@ -57,9 +67,12 @@ final class InventoryView {
                 .put("count", item.quantity()).put("identified", item.isIdentified());
         if (item instanceof ScrollOfIdentify && item.isIdentified()) result.put("use", "identify");
         if (item instanceof ScrollOfUpgrade && item.isIdentified()) result.put("use", "upgrade");
+        if (item instanceof ScrollOfMagicMapping && item.isIdentified()) result.put("use", "magic_mapping");
         if (item instanceof Wand wand) {
-            result.put("charge_display", wand.status());
-            result.put("zap", wand.actions(Dungeon.hero).contains(Wand.AC_ZAP));
+            String status = wand.status();
+            result.put("charge_display", status);
+            result.put("zap", wand.actions(Dungeon.hero).contains(Wand.AC_ZAP)
+                    && (status == null || !status.startsWith("0/")));
         }
         if (item instanceof Runestone || item instanceof Plant.Seed || item instanceof MissileWeapon
                 || (item instanceof Potion && item.isIdentified())) {
@@ -67,7 +80,10 @@ final class InventoryView {
         }
         if (item.getClass() == Food.class) result.put("use", "ration");
         if (item instanceof SmallRation) result.put("use", "small_ration");
+        if (item instanceof SupplyRation) result.put("use", "supply_ration");
         if (item.getClass() == Pasty.class) result.put("use", "pasty");
+        if (item instanceof MeatPie || item instanceof ChargrilledMeat || item instanceof StewedMeat
+                || item instanceof FrozenCarpaccio || item instanceof PhantomMeat) result.put("use", "food");
         if (item instanceof Waterskin skin) {
             String[] status = skin.status().split("/");
             result.put("use", "dew").put("drops", Integer.parseInt(status[0]))
@@ -78,6 +94,9 @@ final class InventoryView {
                 result.put("use", "divine_inspiration");
             if (item.getClass() == PotionOfHealing.class) result.put("use", "healing");
             if (item.getClass() == PotionOfStrength.class) result.put("use", "strength");
+            if (item.getClass() == PotionOfInvisibility.class) result.put("use", "invisibility");
+            if (item.getClass() == PotionOfHaste.class) result.put("use", "haste");
+            if (item.getClass() == PotionOfPurity.class) result.put("use", "purity");
         }
         boolean known = item.levelKnown;
         if (item instanceof MeleeWeapon w) {

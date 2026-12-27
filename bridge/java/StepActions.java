@@ -80,6 +80,7 @@ final class StepActions {
             if (player.has("talents")) {
                 RogueActions.append(obs, actions, mask);
                 ItemActions.ranged(obs, actions, mask);
+                ShopActions.append(obs, actions, mask);
                 actions.put(new JSONObject().put("id", "SEARCH").put("params", new JSONObject()));
                 mask.put(true);
                 JSONObject keys = obs.getJSONObject("inventory").getJSONObject("local_keys");

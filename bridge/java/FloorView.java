@@ -64,7 +64,7 @@ final class FloorView {
     void append(JSONObject observation, Level level, boolean[] local, Collection<Mob> sensed) {
         Map<Integer, Mob> occupants = new TreeMap<>();
         for (Mob mob : level.mobs) {
-            if (local[mob.pos] && mob.invisible <= 0 && !sensed.contains(mob)
+            if (local[mob.pos] && mob.invisible <= 0
                     && mob.sprite != null && mob.sprite.visible && mob.isAlive()) {
                 occupants.put(mob.pos, mob);
             }
@@ -91,14 +91,16 @@ final class FloorView {
                 if (heap.type == Heap.Type.CRYSTAL_CHEST) tile.put("requires", "crystal");
                 if (heap.type == Heap.Type.HEAP) tile.put("loot", InventoryView.describe(heap.peek()));
                 if (loose && heap.peek() instanceof Torch) tile.put("item_kind", "torch");
+                ShopActions.observe(tile, heap);
             }
+            BossActions.cell(tile, level, i);
             Mob mob = occupants.get(i);
             if (mob == null) continue;
             if (mob instanceof Mimic && mob.alignment == Alignment.NEUTRAL) {
                 if (!(mob instanceof EbonyMimic)) tile.put("container", mob.name());
                 continue;
             }
-            entities.put(CombatView.entity(mob, position, observation, entities.length()));
+            entities.put(BossActions.entity(CombatView.entity(mob, position, observation, entities.length()), mob));
         }
         observation.put("cells", cells).put("entities", entities);
     }

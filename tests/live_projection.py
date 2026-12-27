@@ -19,10 +19,10 @@ class ProjectionTest(unittest.TestCase):
             subprocess.run([java / "javac.exe", "--release", "17", "-encoding", "UTF-8",
                             "-cp", jars, "-d", "classes", *sorted((ROOT / "bridge/java").glob("*.java")),
                             *sorted((ROOT / "tests/java").glob("*.java"))], cwd=tmp, check=True, timeout=60)
-            for fixture in ("FloorViewTest", "VisionTest"):
+            for fixture in ("FloorViewTest", "VisionTest", "ShopTest", "RogueActionsTest"):
                 with self.subTest(fixture=fixture):
                     result = subprocess.run([java / "java.exe", "-ea", f"-Duser.home={tmp}", "-cp",
-                                             f"classes;{jars}", f"spdai.{fixture}"], cwd=tmp, check=True,
+                                             f"classes;{jars}", f"spdai.{fixture}", ROOT / "config/rogue_build.json"], cwd=tmp, check=True,
                                             stdout=subprocess.PIPE, timeout=60)
                     if fixture == "VisionTest":
                         self.check_generated_floors(result.stdout)

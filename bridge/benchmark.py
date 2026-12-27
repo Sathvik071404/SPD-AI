@@ -37,14 +37,14 @@ def trial(path, seed, stream, steps, show=False):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--checkpoint", type=Path, default=Path("checkpoints/ranged.pt"))
+    parser.add_argument("--checkpoint", type=Path, default=Path("checkpoints/v2_champion.pt"))
     parser.add_argument("--seed", default="ABC-DEF-GHI")
     parser.add_argument("--steps", type=int, default=120)
     parser.add_argument("--show", action="store_true")
     args = parser.parse_args()
     torch.set_num_threads(1)
     if not args.checkpoint.exists():
-        if args.checkpoint != Path("checkpoints/ranged.pt"):
+        if args.checkpoint != Path("checkpoints/v2_champion.pt"):
             raise FileNotFoundError(args.checkpoint)
         args.checkpoint.parent.mkdir(exist_ok=True)
         torch.manual_seed(314)

@@ -16,8 +16,8 @@ from .memory import SpatialMemory
 
 
 ROOT = Path(__file__).resolve().parents[1]
-GAME = Path.home() / "Downloads" / "ShatteredPD-v4.0.3-Windows"
-PROFILE = Path(os.environ.get("APPDATA", Path.home())) / ".shatteredpixel" / "Shattered Pixel Dungeon"
+GAME = Path(os.environ["SPD_AI_GAME"]) if "SPD_AI_GAME" in os.environ else Path.home() / "Downloads" / "ShatteredPD-v4.0.3-Windows"
+PROFILE = Path(os.environ["SPD_AI_PROFILE"]) if "SPD_AI_PROFILE" in os.environ else Path(os.environ.get("APPDATA", Path.home())) / ".shatteredpixel" / "Shattered Pixel Dungeon"
 MAX_LINE = 1024 * 1024
 # Phase 1 JSON normalized with sorted keys. Whitespace and member order are immaterial.
 BUILD_SHA256 = "4afb257cde6a2d4381b22ab3b6bfc35e1c268d3e7943e5075f5c769c75236f2f"
