@@ -53,7 +53,18 @@ PRIOR = dict(MOVE=0., OPEN_DOOR=0., SEARCH=-5., WAIT=-4., ATTACK=7., PICK_UP=6.,
              pylon_target=6., invuln_boss=-6., weapon_bad=-5., gear_better=6.,
              eat_smart=4., eat_early=-4., torch_dark=5., talent_next=6., boost_t4=6.,
              shop_good=4., cloak_save=2.)
-NAMES = tuple(PRIOR)
+GUIDE = dict(fast_gap=5., retreat_through=3., crowd_entry=-3., pump_escape=8.,
+             pump_exposure=-6., dry_lure=2., knife_opener=2.)
+NAMES = (*PRIOR, *GUIDE)
+
+
+def extend_v8(weights, guided=False):
+    """Append trainable rows without disturbing v8 logits during control evaluation."""
+    if weights["actor.bias"].numel() != len(PRIOR):
+        return weights
+    bias = torch.tensor(list(GUIDE.values())) if guided else torch.zeros(len(GUIDE))
+    return {**weights, "actor.bias": torch.cat((weights["actor.bias"], bias)),
+            "actor.weight": nn.functional.pad(weights["actor.weight"], (0, 0, 0, len(GUIDE)))}
 
 
 class ActorCritic(nn.Module):
@@ -63,7 +74,7 @@ class ActorCritic(nn.Module):
         self.actor = nn.Linear(64, len(NAMES))
         self.critic = nn.Linear(64, 1)
         with torch.no_grad():
-            self.actor.bias.copy_(torch.tensor(list(PRIOR.values())))
+            self.actor.bias.copy_(torch.tensor([*PRIOR.values(), *GUIDE.values()]))
             self.actor.weight.mul_(0.1)
 
     def forward(self, state, candidates):
@@ -227,6 +238,10 @@ def encode(data, floor, visits, failed):
     ranks = player.get("talents", {})
     next_talents = _next_talents(ranks)
     enemies_by_handle = {e["handle"]: e for e in enemies}
+    charging = [e["cell"] for e in enemies if e.get("type") == "goo" and e.get("pump_warning")
+                and distance(here, e["cell"]) <= 2]
+    fast_gap = nearest == 3 and any(distance(here, e["cell"]) == 3 and
+                                  _has_any(e.get("label", ""), FAST_ENEMIES) for e in enemies)
     door_adj = lambda pt: any(vis_tiles.get(n, {}).get("terrain") in ("door", "high_grass")
                               for n in neighbors(pt))
     rows = []
@@ -242,8 +257,13 @@ def encode(data, floor, visits, failed):
             (tgt_info["category"], tgt_info["label"]) if tgt_info else None,
         )
         features = {kind: 1., "blocked": fkey in failed}
+        features["pump_exposure"] = bool(charging) and kind in ("ATTACK", "WAIT", "THROW", "ZAP")
+        features["pump_escape"] = bool(charging) and kind == "CLOAK_ON"
+        features["fast_gap"] = fast_gap and kind == "WAIT" and not any_ranged
         if kind in ("THROW", "ZAP"):
             category = items[params["item"]]["category"]
+            features["knife_opener"] = invisible and distance(here, target) > 1 and (
+                "throwing knife" in items[params["item"]].get("label", "").lower())
             features["ranged"] = distance(here, target) > 1 and category in ("missile", "wand")
             features["wasted"] = category in ("seed", "stone", "potion") and nearest <= 2
             foe = enemies_by_handle.get(params.get("entity"))
@@ -269,7 +289,7 @@ def encode(data, floor, visits, failed):
         if kind in ("MOVE", "OPEN_DOOR"):
             is_hazard = tile.get("terrain") == "trap" or bool(tile.get("hazards"))
             t_terr = tile.get("terrain")
-            # Doorway / high-grass step sets up guaranteed surprise hits against snakes, crabs, and Goo.
+            # Cover is a positioning opportunity. Enemy awareness is never available here.
             melee_close = any(distance(here, e["cell"]) <= 2 for e in enemies)
             goo_on_water = any(
                 e.get("type") == "goo" and vis_tiles.get(tuple(e["cell"]), {}).get("terrain") == "water"
@@ -280,6 +300,13 @@ def encode(data, floor, visits, failed):
                 or (goo_on_water and t_terr != "water" and any(distance(target, e["cell"]) >= 2 for e in enemies if e.get("type") == "goo"))
             )
             features.update({goal: step == target for goal, step in routes.items()})
+            separation = min((distance(target, e["cell"]) for e in enemies), default=10)
+            features["retreat_through"] = (nearest <= 2 and separation > nearest and not is_hazard
+                and here_tile.get("terrain") in ("open_door", "high_grass", "furrowed_grass"))
+            features["crowd_entry"] = sum(distance(target, e["cell"]) <= 1 for e in enemies) > max(1, adj_enemies)
+            features["pump_escape"] = bool(charging) and not is_hazard and all(
+                distance(target, pos) > distance(here, pos) for pos in charging)
+            features["dry_lure"] = goo_on_water and t_terr != "water" and separation > nearest and not is_hazard
             features.update(
                 repeated=min(50, visits[target]) / 10.0,
                 fresh=target not in floor.visited,
@@ -377,7 +404,7 @@ class Player:
         raw = Path(checkpoint).read_bytes()
         self.digest = sha256(raw).hexdigest()
         self.model = ActorCritic()
-        self.model.load_state_dict(torch.load(io.BytesIO(raw), map_location="cpu", weights_only=True))
+        self.model.load_state_dict(extend_v8(torch.load(io.BytesIO(raw), map_location="cpu", weights_only=True)))
         self.model.eval()
         self.generator = torch.Generator().manual_seed(sample_seed)
         self.greedy = greedy

@@ -29,7 +29,7 @@ def audit_public(obs):
     for enemy in obs["entities"]:
         if tuple(enemy["cell"]) not in cells or set(enemy) - {
             "cell", "label", "kind", "type", "distance", "adjacent", "handle",
-            "observed_at", "effects", "health_bar", "active", "shielded", "supercharged"
+            "observed_at", "effects", "health_bar", "active", "shielded", "supercharged", "pump_warning"
         }:
             raise ValueError("nonpublic entity")
     for item in obs["inventory"]["items"] + [t["loot"] for t in obs["cells"] if "loot" in t]:

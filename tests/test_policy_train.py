@@ -1,14 +1,15 @@
 """Checks for playbook-derived policy features, fixed talent order, and PPO math."""
 from collections import Counter
+import json
 import unittest
 
 import torch
 
-from bridge.client import fixed_build
+from bridge.client import ROOT, fixed_build
 from bridge.memory import FloorMemory
-from bridge.policy import ActorCritic, NAMES, STATE_DIM, TALENT_ORDER, encode
+from bridge.policy import ActorCritic, GUIDE, NAMES, PRIOR, STATE_DIM, TALENT_ORDER, encode, extend_v8
 from bridge.evolve import mutate_state, rank_candidates
-from bridge.train import compute_gae, new_tracker, ppo_update, step_reward
+from bridge.train import compute_gae, floor_limit, new_tracker, ppo_update, step_reward
 
 
 def _obs(**overrides):
@@ -47,6 +48,52 @@ def _obs(**overrides):
 
 
 class PlaybookPolicyTrainTest(unittest.TestCase):
+    def test_floor_budget_survives_stair_returns(self):
+        counts = Counter()
+        obs = _obs()
+        self.assertFalse(floor_limit(counts, obs, 1))
+        obs["player"]["floor"] += 1
+        self.assertFalse(floor_limit(counts, obs, 1))
+        obs["player"]["floor"] -= 1
+        self.assertTrue(floor_limit(counts, obs, 1))
+
+    def test_guide_control_preserves_v8(self):
+        study = json.loads((ROOT / "knowledge/guide_training.json").read_bytes())
+        self.assertCountEqual([n for feature in study["features"] for n in feature["names"]], GUIDE)
+        weights = ActorCritic().state_dict()
+        for key in ("actor.weight", "actor.bias"):
+            weights[key] = weights[key][:len(PRIOR)]
+        control = extend_v8(weights)
+        challenger = extend_v8(weights, guided=True)
+        self.assertEqual(len(weights["actor.bias"]), len(PRIOR))
+        self.assertTrue(torch.equal(control["actor.bias"][:len(PRIOR)], weights["actor.bias"]))
+        self.assertFalse(control["actor.bias"][len(PRIOR):].any())
+        self.assertFalse(control["actor.weight"][len(PRIOR):].any())
+        self.assertEqual(challenger["actor.bias"][len(PRIOR):].tolist(), list(GUIDE.values()))
+        ActorCritic().load_state_dict(control)
+
+    def test_visible_guide_cues(self):
+        obs = _obs()
+        obs["cells"][0]["terrain"] = "open_door"
+        obs["cells"].append(dict(cell=[-1, 0], visible=True, terrain="floor", walkable=True))
+        actions = [dict(id="WAIT", params={}), dict(id="MOVE", params=dict(cell=[-1, 0]))]
+        def feature(index, name):
+            _, rows, _ = encode(dict(observation=obs, candidates=actions, mask=[True, True]),
+                                FloorMemory(), Counter(), set())
+            return rows[index, NAMES.index(name)].item()
+        self.assertEqual(feature(0, "fast_gap"), 0)
+        obs["entities"][0].update(cell=[3, 0], distance=3)
+        self.assertEqual(feature(0, "fast_gap"), 1)
+        obs["entities"][0].update(cell=[2, 0], distance=2, label="Goo", type="goo")
+        self.assertEqual(feature(0, "pump_exposure"), 0)
+        obs["entities"][0]["pump_warning"] = True
+        obs["cells"][2]["terrain"] = "water"
+        self.assertEqual(feature(0, "pump_exposure"), 1)
+        for name in ("retreat_through", "dry_lure", "pump_escape"):
+            self.assertEqual(feature(1, name), 1)
+        obs["cells"][-1]["hazards"] = ["fire"]
+        self.assertEqual(feature(1, "pump_escape"), 0)
+
     def test_talent_order_matches_pinned_build(self):
         cfg = fixed_build()["talents"]
         expected = {}
@@ -134,3 +181,7 @@ class PlaybookPolicyTrainTest(unittest.TestCase):
         ]
         ranked = rank_candidates(cands, expected_matches=3)
         self.assertEqual([c["id"] for c in ranked], ["best", "weak", "partial"])
+        cands[-1]["floor_caps"] = 1
+        self.assertEqual(rank_candidates(cands, 3)[0]["id"], "weak")
+        cands[-1]["wins"] = 1
+        self.assertEqual(rank_candidates(cands, 3)[0]["id"], "best")

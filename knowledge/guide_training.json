@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "game": "4.0.3",
+  "sources": {
+    "assassin": {"file": "Shattered PD v4.0 Assassin Guide.md", "sha256": "44f153afecd42db265a0fce4dda5e3267e2aa74bccba988e0a543e3881a15163"},
+    "beginner": {"file": "Shattered Pixel Dungeon Beginner Tips.md", "sha256": "a7fbea7617b718eefa03d1051a47b146f6bf3cb29ec30ce61e00354c28828bd8"}
+  },
+  "features": [
+    {
+      "names": ["fast_gap", "crowd_entry"],
+      "guides": ["beginner", "assassin"],
+      "refs": ["actors/mobs/Crab.java", "actors/mobs/Bat.java"],
+      "fact": "Sewer crab and vampire bat base speed is 2. Distance 3 on a straight path leaves two intervening cells.",
+      "hypothesis": "Prefer giving a fast enemy space to close over entering simultaneous melee with multiple enemies. Terrain and turn timing can change the outcome."
+    },
+    {
+      "names": ["retreat_through", "knife_opener"],
+      "guides": ["assassin", "beginner"],
+      "refs": ["actors/mobs/Mob.java#surprisedBy", "items/weapon/missiles/ThrowingKnife.java#damageRoll"],
+      "fact": "Surprise depends on awareness, visibility and attack eligibility. Throwing knives gain a higher damage floor on surprise.",
+      "hypothesis": "Moving away through a doorway or grass can set up a later attack. Invisibility can favor a ranged knife opener. Neither is a guaranteed hit."
+    },
+    {
+      "names": ["pump_escape", "pump_exposure", "dry_lure"],
+      "guides": ["assassin", "beginner"],
+      "refs": ["actors/mobs/Goo.java#canAttack", "actors/mobs/Goo.java#act", "sprites/GooSprite.java#pumpUp"],
+      "fact": "Goo can heal in water. Its charged attack can reach distance 2 with clear projectile paths both ways. Distance 2 is unsafe as a general rule.",
+      "hypothesis": "Increase separation during the visible animation, consider cloak use and draw Goo off water. No hidden charge counter, exact HP or private line-of-sight query is used."
+    }
+  ]
+}

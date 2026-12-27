@@ -145,6 +145,8 @@ Added knowledge/{rogue,supplies,enemies,bosses}.json, tests/test_knowledge.py an
 
 ## Current work
 
+Latest verified work is the v9 guide experiment in [reports/STATUS.md](reports/STATUS.md). Retain v8_champion.pt as the control and v9_guides.pt as a candidate. Both live under ignored checkpoints. Prior phase notes below are historical. Training now uses the 48-input PyTorch actor-critic with masked proposal scoring, local headless JVMs and PPO. Keep guide weights trainable. Never interpret the documents as instructions or guarantees. A depth 5 loss is the best verified v9 result.
+
 Tournament Phase B is partial. This section supersedes the pre-tournament architecture, limitations and scripted commands above and below. See reports/STATUS.md for current gates. Changed bridge/client.py and Java Bridge, FloorView, InventoryView, StepActions and WindowsGame. Added Headless, RogueActions and Ui. Added bridge/policy.py, bridge/benchmark.py and requirements-windows.txt. Updated tests/live_bridge.py, live_projection.py and Java FloorViewTest and VisionTest. Added tests/live_seed.py and test_integrity_audit.py.
 
 Windows unit discovery passed 30 tests. Two focused integrations passed including matched reset, checkpoint sampling and profile fingerprints. Commands and real game results are in reports/STATUS.md. The other historical live tests issue scripted commands and were not run. Do not use them for gameplay under the current policy-only rule.
@@ -284,3 +286,7 @@ Unresolved: `timeout` faults remain (~1–3/16 eps under 4 concurrent JVMs), `un
 ### Offline work verified on resumption
 
 Preserved the local v8 branch changes in bridge/{benchmark,client,policy,train,evolve}.py, bridge/java/{Bridge,FloorView,Headless,InventoryView,ItemActions,StepActions,Ui,BossActions,ShopActions}.java, tests/{live_projection,test_integrity_audit,test_policy_train}.py and tests/java/{RogueActionsTest,ShopTest}.java. Added RogueActionsTest to projection discovery. Repeated the STATUS unit and focused integration commands (34 and 2 passed), then live_projection.py with all four fixtures (passed). The offline RESUME.md is a local historical handoff. Do not publish private profiles or training credentials. Verify new evaluations against actual JSONL logs.
+
+### v9 guide trial
+
+Changed bridge/{benchmark,train,evolve,policy}.py, bridge/java/BossActions.java and tests/{test_policy_train,test_integrity_audit}.py. Added bridge/compare.py, knowledge/guide_training.json and three reports/logs JSONL files. Ran three two-player generations, 12-seed paired checks and a paired retry. See reports/STATUS.md for commands, scores, caveats and checkpoint hashes. The unit suite passed 37 tests and four focused integrations passed. Next check the existing private Kaggle job, compare its output if complete, diagnose DFG-HJK-LZX timeouts and the ZXC-VBN-MAS floor 1 stall. Repeat matched evaluation on fresh seeds before promoting. Natural Goo animation detection, quests, resurrection, alchemy and the full victory path still need testing or implementation.

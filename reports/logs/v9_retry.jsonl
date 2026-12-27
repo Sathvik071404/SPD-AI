@@ -1,0 +1,2 @@
+{"name": "v8_champion", "seed": "DFG-HJK-LZX", "depth": 0, "score": 0.0, "stats": {}, "fault": "timeout"}
+{"name": "v9_guides", "seed": "DFG-HJK-LZX", "depth": 5, "score": -0.441, "stats": {"steps": 364, "act:MOVE": 214, "act:PICK_UP": 28, "act:OPEN_DOOR": 40, "act:CLOAK_ON": 10, "act:THROW": 9, "act:ATTACK": 46, "defeats": 16, "act:DESCEND": 4, "act:SEARCH": 8, "act:USE_ITEM": 3, "act:UPGRADE_TALENT": 2, "lost": 1}, "fault": null}

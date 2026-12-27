@@ -1,5 +1,35 @@
 # SPD-AI tournament status
 
+## Latest result · v9 guide trial
+
+The two user guides informed seven trainable action features. [The study](../knowledge/guide_training.json) records source hashes, implementation references and hypotheses. No guide text enters the game. The new observation compares Goo's displayed animation only for visible Goo sprites. A door is an opportunity to break sight. Standing in one does not certify surprise. Distance two can still be in range of Goo's charged attack.
+
+The v8 control retained its actor and critic with additional rows initialized to zero. The initial challenger received guide biases and mutation. It lost the first selection after an episode timeout. PPO continued training the surviving lineage including the new feature rows. The policy was never steered during play. Three generations recorded 3,723 valid training inputs, two timeout faults and no victories. The post-training 12-seed evaluation returned mean depth 2.67, return -0.850 and 154 enemy defeats. The trainer promoted g2_m0 with an incomplete baseline (11/12). Treat this as provisional. Subsequent promotion now requires both complete evaluations. Population folders must be fresh, and current code logs both candidates and counts repeat visits toward a 1,000-input per-floor limit.
+
+The independent comparison used existing benchmark seeds, greedy action selection, separate game processes and 1,000 inputs per run. DFG-HJK-LZX timed out for v9 on the first attempt and v8 on the paired retry. The table uses the first valid run for each checkpoint and seed. A budget stop is counted separately from death.
+
+| Model | Mean depth | Best depth | Mean return | Enemy defeats | Deaths | Budget stops | Wins |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| v8 | 2.33 | 3 | -1.027 | 123 | 11 | 1 | 0 |
+| v9 | 2.67 | 5 | -1.065 | 132 | 11 | 1 | 0 |
+
+v9 went deeper on five seeds, tied on four and fell short on three. Its depth 5 game ended in death after 364 inputs. No boss defeat verified. ZXC-VBN-MAS exhausted 1,000 inputs on floor 1 including 809 moves and 85 searches. Mean return fell. One trial cannot isolate the effects of guide features from mutation, PPO and combat randomness. Keep both checkpoints. No completion or post-victory evaluation is claimed.
+
+* [Training](logs/tournament_v9_guides.jsonl), [comparison](logs/v9_pair.jsonl) and [paired retry](logs/v9_retry.jsonl)
+* Local v8_champion.pt SHA-256 170dba4ec07995af2db572baf4624ae23b63afdd68a0e165c022bd5708836f74
+* Local v9_guides.pt SHA-256 29fb6cd288b1f99951f89908745de2bb67794a94d7e3d1a7b86f77389a8c5f78
+
+Run from the project root. The evolution command below records the original arguments. Use new output paths for a new trial. The comparison was run as an inline Python job with collect_episode and two workers. The equivalent compare module also records checkpoint hashes. The four focused integrations cover projection, seeded play, locked profile and timeout. Scripted live controllers were excluded.
+
+~~~powershell
+.\.venv\Scripts\python.exe -B -m bridge.evolve --init checkpoints/v8_champion.pt --pop-dir checkpoints/pop_v9_guides --champion checkpoints/v9_guides.pt --log checkpoints/tournament_v9_guides.jsonl --generations 3 --pop-size 2 --elites 1 --matches 3 --workers 4 --max-steps 1000 --eval-steps 1000 --eval-every 3 --sigma 0.025 --seed 91227
+.\.venv\Scripts\python.exe -B -m bridge.compare checkpoints/v8_champion.pt checkpoints/v9_guides.pt --out checkpoints/pair_new.jsonl
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p 'live_*.py' -k SeedTest -k ProjectionTest -k locked_profile -k timeout_discards -v
+~~~
+
+## Earlier milestones
+
 The baseline is 4.0.3 (932), commit `d4022f6` of `spd-ai-windows`. Gameplay evidence must come from policy checkpoints with isolated profiles. Engine fixtures and throughput trials do not count toward advancement. The official 4.0.3 binaries and main branch stay unchanged.
 
 ## Phase A · Evidence

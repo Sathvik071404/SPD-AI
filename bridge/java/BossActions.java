@@ -30,6 +30,19 @@ final class BossActions {
         String type = LABELS.get(shown.getString("label"));
         if (type == null) return shown;
         shown.put("type", type);
+        if (type.equals("goo") && mob.sprite instanceof com.shatteredpixel.shatteredpixeldungeon.sprites.GooSprite sprite
+                && sprite.visible) {
+            // Compare only the displayed animation, never Goo's internal attack counter.
+            try {
+                var current = com.watabou.noosa.MovieClip.class.getDeclaredField("curAnim");
+                var pump = sprite.getClass().getDeclaredField("pump");
+                current.setAccessible(true);
+                pump.setAccessible(true);
+                shown.put("pump_warning", pump.get(sprite) != null && current.get(sprite) == pump.get(sprite));
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("Goo animation unavailable", e);
+            }
+        }
         if (type.equals("pylon"))
             shown.put("active", mob.description().equals(Messages.get(Pylon.class, "desc_active")));
         if (type.equals("dm_300"))

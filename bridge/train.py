@@ -12,7 +12,7 @@ import torch
 import torch.nn.functional as F
 
 from .client import BridgeError, GameClient
-from .policy import ActorCritic, encode
+from .policy import ActorCritic, encode, extend_v8
 
 EVAL_SEEDS = (
     "QWE-RTY-UIO", "ZXC-VBN-MAS", "JKL-HGF-DSA", "PLM-OKN-IJB",
@@ -138,7 +138,13 @@ def new_tracker(obs):
     )
 
 
-def collect_episode(state_dict, seed, sample_seed, max_steps, sparse_only, greedy=False):
+def floor_limit(counts, obs, cap):
+    key = (obs["branch"], obs["player"]["floor"])
+    counts[key] += 1
+    return counts[key] > cap
+
+
+def collect_episode(state_dict, seed, sample_seed, max_steps, sparse_only, greedy=False, floor_cap=1000):
     # ponytail: one fresh JVM per episode; persistent reset reuse only if startup dominates.
     model = ActorCritic()
     model.load_state_dict(state_dict)
@@ -149,6 +155,7 @@ def collect_episode(state_dict, seed, sample_seed, max_steps, sparse_only, greed
     visits = Counter()
     failed = set()
     active_floor = None
+    floor_steps = Counter()
     try:
         with GameClient(headless=True, local_only=True) as game:
             data = game.reset_game(seed)
@@ -160,6 +167,9 @@ def collect_episode(state_dict, seed, sample_seed, max_steps, sparse_only, greed
                     visits.clear()
                     failed.clear()
                 obs = data["observation"]
+                if floor_limit(floor_steps, obs, floor_cap):
+                    stats["floor_cap"] += 1
+                    break
                 with torch.no_grad():
                     s, rows, actions = encode(data, floor, visits, failed)
                     logits, value = model(s, rows)
@@ -317,7 +327,7 @@ def main():
     rng = random.Random(args.seed)
     model = ActorCritic()
     if args.resume and args.out.exists():
-        model.load_state_dict(torch.load(args.out, map_location="cpu", weights_only=True))
+        model.load_state_dict(extend_v8(torch.load(args.out, map_location="cpu", weights_only=True)))
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.log.parent.mkdir(parents=True, exist_ok=True)
@@ -374,7 +384,7 @@ def main():
             ev = evaluate(eval_sd, args.max_steps, args.workers)
             row.update(ev)
             score = (ev["eval_wins"], ev["eval_mean_depth"], ev["eval_defeats"])
-            if ev["eval_ok"] >= 10 and (best_score is None or score > best_score):
+            if ev["eval_ok"] == len(EVAL_SEEDS) and (best_score is None or score > best_score):
                 best_score = score
                 torch.save(eval_sd, best_path)
                 row["saved_best"] = True

@@ -12,8 +12,8 @@ from time import perf_counter
 
 import torch
 
-from .policy import ActorCritic
-from .train import compute_gae, evaluate, ppo_update, random_seed, collect_episode
+from .policy import ActorCritic, extend_v8
+from .train import EVAL_SEEDS, compute_gae, evaluate, ppo_update, random_seed, collect_episode
 
 
 def mutate_state(state_dict, sigma, gen):
@@ -30,7 +30,7 @@ def mutate_state(state_dict, sigma, gen):
 
 
 def rank_candidates(results, expected_matches=None):
-    """Prefer full valid match sets, then (mean_return, mean_depth, defeats, -losses)."""
+    """Prioritize completed pairs, victories and avoiding floor stalls before dense rewards."""
     ranked = []
     for item in results:
         if not item["valid"]:
@@ -39,6 +39,8 @@ def rank_candidates(results, expected_matches=None):
         score = (
             complete,
             item["valid"],
+            item.get("wins", 0),
+            -item.get("floor_caps", 0),
             item["mean_return"],
             item["mean_depth"],
             item["defeats"],
@@ -57,8 +59,8 @@ def main():
     parser.add_argument("--log", type=Path, default=Path("checkpoints/tournament.jsonl"))
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--generations", type=int, default=6)
-    parser.add_argument("--pop-size", type=int, default=6)
-    parser.add_argument("--elites", type=int, default=2)
+    parser.add_argument("--pop-size", type=int, default=2)
+    parser.add_argument("--elites", type=int, default=1)
     parser.add_argument("--matches", type=int, default=3)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--max-steps", type=int, default=600)
@@ -82,21 +84,19 @@ def main():
     args.champion.parent.mkdir(parents=True, exist_ok=True)
     args.log.parent.mkdir(parents=True, exist_ok=True)
 
-    # Clear stale population checkpoints from any prior run.
-    for old in args.pop_dir.glob("*.pt"):
-        old.unlink()
+    if any(args.pop_dir.glob("*.pt")):
+        raise FileExistsError("Use a fresh population directory to preserve previous checkpoints")
 
-    start_path = args.champion if args.resume and args.champion.exists() else args.init
-    if start_path.exists():
-        base_sd = torch.load(start_path, map_location="cpu", weights_only=True)
-    else:
-        base_sd = ActorCritic().state_dict()
-        torch.save(base_sd, start_path)
+    start_path = args.champion if args.resume else args.init
+    if not args.resume and args.champion.exists():
+        raise FileExistsError("Choose a fresh champion path or resume explicitly")
+    original = torch.load(start_path, map_location="cpu", weights_only=True)
+    base_sd = extend_v8(original)
     base_ev = evaluate(base_sd, args.eval_steps, args.workers, greedy=True)
-    min_eval_ok = max(3, int(0.8 * 12))
+    min_eval_ok = len(EVAL_SEEDS)
     best_eval_score = (base_ev["eval_wins"], base_ev["eval_mean_depth"], base_ev["eval_mean_return"], base_ev["eval_defeats"]) if base_ev["eval_ok"] >= min_eval_ok else None
     best_eval_info = dict(gen=0, leader=str(start_path), **base_ev)
-    if best_eval_score is not None:
+    if best_eval_score is not None and not args.resume:
         torch.save(base_sd, args.champion)
     print(json.dumps(dict(baseline=best_eval_info)), flush=True)
 
@@ -104,7 +104,10 @@ def main():
     population = []
     for slot in range(args.pop_size):
         cid = f"g0_c{slot}"
-        sd = {k: v.detach().clone() for k, v in base_sd.items()} if slot == 0 else mutate_state(base_sd, args.sigma, tgen)
+        if slot == 0:
+            sd = {k: v.detach().clone() for k, v in base_sd.items()}
+        else:
+            sd = mutate_state(extend_v8(original, guided=slot == 1), args.sigma, tgen)
         path = args.pop_dir / f"{cid}.pt"
         torch.save(sd, path)
         population.append(dict(id=cid, parent=str(start_path) if slot == 0 else "g0_c0", sigma=0.0 if slot == 0 else args.sigma, path=path, sd=sd))
@@ -157,6 +160,7 @@ def main():
                 defeats=rec["stats"]["defeats"],
                 wins=rec["stats"]["won"],
                 losses=rec["stats"]["lost"],
+                floor_caps=rec["stats"]["floor_cap"],
                 faults=dict(rec["faults"]),
                 path=cand["path"],
                 sd=cand["sd"],
@@ -205,6 +209,9 @@ def main():
             leader_max_depth=leader["max_depth"],
             leader_defeats=leader["defeats"],
             leader_wins=leader["wins"],
+            candidates=[{key: s[key] for key in ("id", "parent", "sigma", "valid", "steps",
+                        "mean_return", "mean_depth", "max_depth", "defeats", "wins", "losses", "floor_caps", "faults")}
+                        for s in summaries],
             survivors=[dict(id=s["id"], ret=s["mean_return"], depth=s["mean_depth"], defeats=s["defeats"], wins=s["wins"], faults=s["faults"]) for s in survivors],
             killed=killed,
             faults=dict(faults_total),
@@ -216,7 +223,7 @@ def main():
             ev = evaluate(leader["sd"], args.eval_steps, args.workers, greedy=True)
             record.update(ev)
             ev_score = (ev["eval_wins"], ev["eval_mean_depth"], ev["eval_mean_return"], ev["eval_defeats"])
-            if ev["eval_ok"] >= min_eval_ok and (best_eval_score is None or ev_score > best_eval_score):
+            if ev["eval_ok"] == min_eval_ok and best_eval_score is not None and ev_score > best_eval_score:
                 best_eval_score = ev_score
                 best_eval_info = dict(gen=gen_idx, leader=leader["id"], **ev)
                 torch.save(leader["sd"], args.champion)
@@ -256,8 +263,10 @@ def main():
                     s["path"].unlink()
             population = next_pop
 
-    if best_eval_info is not None:
+    if best_eval_score is not None:
         print(json.dumps(dict(final_champion=best_eval_info, path=str(args.champion))), flush=True)
+    else:
+        print(json.dumps(dict(no_promotion="incomplete baseline")), flush=True)
 
 
 if __name__ == "__main__":
