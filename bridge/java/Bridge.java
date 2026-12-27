@@ -15,6 +15,8 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndUpgrade;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndResurrect;
 import org.json.JSONArray;
@@ -280,7 +282,11 @@ public final class Bridge extends WindowsGame {
             return;
         }
         if (action.getJSONObject("params").has("item")) {
-            inventoryAction(hero, action);
+            try {
+                inventoryAction(hero, action);
+            } catch (IllegalStateException unsupported) {
+                reject("unsupported_prompt");
+            }
             return;
         }
         if (action.getString("id").equals("WAIT")) {
@@ -310,6 +316,14 @@ public final class Bridge extends WindowsGame {
         JSONObject params = action.getJSONObject("params");
         Item item = InventoryView.resolve(hero, params.getString("item"), revision);
         change = action.getString("id");
+        if (change.equals("THROW") || change.equals("ZAP")) {
+            JSONArray target = params.getJSONArray("cell");
+            boolean zap = change.equals("ZAP");
+            item.execute(hero, zap ? Wand.AC_ZAP : Item.AC_THROW);
+            Ui.target(Messages.get(zap ? Wand.class : Item.class, "prompt"),
+                    origin + target.getInt(0) + target.getInt(1) * Dungeon.level.width());
+            return;
+        }
         if (change.equals("USE_ITEM")) {
             used = InventoryView.describe(item);
             item.execute(hero, params.getString("verb"));
@@ -319,7 +333,7 @@ public final class Bridge extends WindowsGame {
         switch (change) {
             case "EQUIP" -> item.execute(hero, EquipableItem.AC_EQUIP);
             case "UNEQUIP" -> item.execute(hero, EquipableItem.AC_UNEQUIP);
-            case "IDENTIFY" -> {
+            case "IDENTIFY", "UPGRADE" -> {
                 changed = InventoryView.resolve(hero, params.getString("target"), revision);
                 item.execute(hero, Scroll.AC_READ);
                 if (!(WndBag.INSTANCE instanceof WndBag bag) || bag.getSelector() == null
@@ -330,6 +344,10 @@ public final class Bridge extends WindowsGame {
                 var selector = bag.getSelector();
                 bag.hide();
                 selector.onSelect(changed);
+                if (change.equals("UPGRADE")) {
+                    Ui.click(Ui.top(WndUpgrade.class), Messages.get(WndUpgrade.class, "upgrade"));
+                    changed = null;
+                }
             }
             default -> throw new IllegalStateException();
         }

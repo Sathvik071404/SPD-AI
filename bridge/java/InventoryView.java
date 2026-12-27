@@ -15,6 +15,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.Spell;
 import com.shatteredpixel.shatteredpixeldungeon.items.stones.Runestone;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
@@ -55,6 +56,15 @@ final class InventoryView {
         JSONObject result = new JSONObject().put("label", item.name()).put("category", category(item))
                 .put("count", item.quantity()).put("identified", item.isIdentified());
         if (item instanceof ScrollOfIdentify && item.isIdentified()) result.put("use", "identify");
+        if (item instanceof ScrollOfUpgrade && item.isIdentified()) result.put("use", "upgrade");
+        if (item instanceof Wand wand) {
+            result.put("charge_display", wand.status());
+            result.put("zap", wand.actions(Dungeon.hero).contains(Wand.AC_ZAP));
+        }
+        if (item instanceof Runestone || item instanceof Plant.Seed || item instanceof MissileWeapon
+                || (item instanceof Potion && item.isIdentified())) {
+            result.put("throwable", Item.AC_THROW.equals(item.defaultAction()));
+        }
         if (item.getClass() == Food.class) result.put("use", "ration");
         if (item instanceof SmallRation) result.put("use", "small_ration");
         if (item.getClass() == Pasty.class) result.put("use", "pasty");
@@ -125,6 +135,7 @@ final class InventoryView {
             if (item.has("drops")) space = item.getInt("capacity") - item.getInt("drops");
         }
         return new JSONObject().put("items", items).put("gold", Dungeon.gold).put("keys", keys)
+                .put("energy", Dungeon.energy).put("lost_inventory", bag.lostInventory())
                 .put("dew_space", space)
                 .put("local_keys", localKeys)
                 .put("free_slots", bag.backpack.capacity() - bag.backpack.items.size());

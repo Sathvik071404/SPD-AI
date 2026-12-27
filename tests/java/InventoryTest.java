@@ -55,5 +55,32 @@ final class InventoryTest {
         player.put("healing", true);
         ItemActions.append(inv, player, false, new JSONArray(), mask);
         assert mask.toString().equals("[false,true,false]");
+        var knife = new com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingKnife();
+        var wand = new com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfMagicMissile();
+        inv.put("items", new JSONArray().put(InventoryView.describe(knife).put("handle", "i0_0"))
+                .put(InventoryView.describe(wand).put("handle", "i0_1")).put(unknown.put("handle", "i0_2")));
+        JSONObject enemy = new JSONObject().put("kind", "enemy").put("handle", "e0")
+                .put("cell", new JSONArray().put(2).put(1));
+        JSONObject obs = new JSONObject().put("inventory", inv).put("player", player.put("charmed", false))
+                .put("entities", new JSONArray().put(enemy)).put("rogue", new JSONObject().put("magic_immune", true));
+        actions = new JSONArray();
+        mask = new JSONArray();
+        ItemActions.ranged(obs, actions, mask);
+        assert actions.getJSONObject(0).getString("id").equals("THROW");
+        assert actions.getJSONObject(1).getString("id").equals("ZAP");
+        assert mask.toString().equals("[true,false]");
+        player.put("charmed", true);
+        mask = new JSONArray();
+        ItemActions.ranged(obs, new JSONArray(), mask);
+        assert mask.toString().equals("[false,false]");
+        var upgrade = new com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade();
+        assert !InventoryView.describe(upgrade).has("use");
+        upgrade.setKnown();
+        inv.put("items", new JSONArray().put(InventoryView.describe(upgrade).put("handle", "i0_0")
+                .put("slot", "bag")).put(gear));
+        actions = new JSONArray();
+        mask = new JSONArray();
+        ItemActions.append(inv, player, false, actions, mask);
+        assert actions.getJSONObject(0).getString("id").equals("UPGRADE") && mask.getBoolean(0);
     }
 }

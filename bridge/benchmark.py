@@ -28,7 +28,7 @@ def trial(path, seed, stream, steps, show=False):
             data = game.perform_action(action)
             if data["phase"] != "ready":
                 break
-            if data["outcome"] == "blocked" or data["observation"]["elapsed_ticks"] == obs["elapsed_ticks"]:
+            if data.get("outcome") == "blocked" or data["observation"]["elapsed_ticks"] == obs["elapsed_ticks"]:
                 here = tuple(obs["player"]["cell"])
                 player.failed.add((here, action["id"], tuple(action["params"].get("cell", here))))
         return dict(checkpoint=player.digest, actions=counts, depths=sorted(depths),
@@ -37,14 +37,14 @@ def trial(path, seed, stream, steps, show=False):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--checkpoint", type=Path, default=Path("checkpoints/initial.pt"))
+    parser.add_argument("--checkpoint", type=Path, default=Path("checkpoints/ranged.pt"))
     parser.add_argument("--seed", default="ABC-DEF-GHI")
     parser.add_argument("--steps", type=int, default=120)
     parser.add_argument("--show", action="store_true")
     args = parser.parse_args()
     torch.set_num_threads(1)
     if not args.checkpoint.exists():
-        if args.checkpoint != Path("checkpoints/initial.pt"):
+        if args.checkpoint != Path("checkpoints/ranged.pt"):
             raise FileNotFoundError(args.checkpoint)
         args.checkpoint.parent.mkdir(exist_ok=True)
         torch.manual_seed(314)

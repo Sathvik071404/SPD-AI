@@ -17,6 +17,7 @@ PRIOR = dict(MOVE=0., OPEN_DOOR=1., SEARCH=-2., WAIT=-2., ATTACK=7., PICK_UP=4.,
              IDENTIFY=3., USE_ITEM=2., CLOAK_ON=-3., CLOAK_OFF=-5., PREPARED_STRIKE=6.,
              SMOKE_BOMB=-3., LIGHT_TORCH=1., WEAR_MASK=8., WEAR_CROWN=8.,
              UPGRADE_TALENT=8., BOOST_TALENT_TIER=5., END_AMULET=10., AMULET_EXIT=10.,
+             THROW=3., ZAP=3., UPGRADE=3., ranged=3., valuable=2.,
              frontier=4., loot=4., exit=3., repeated=-1., fresh=1., hold=4.,
              exposed=-3., ambush=4., urgent=8., wasted=-6., wounded=2., blocked=-8.)
 NAMES = tuple(PRIOR)
@@ -76,6 +77,13 @@ def encode(data, floor, visits, failed):
         kind, params = action["id"], action["params"]
         target = tuple(params.get("cell", here))
         features = {kind: 1., "blocked": (here, kind, target) in failed}
+        if kind in ("THROW", "ZAP"):
+            category = items[params["item"]]["category"]
+            features["ranged"] = distance(here, target) > 1 and category in ("missile", "wand")
+            features["wasted"] = category in ("seed", "stone", "potion") and nearest <= 2
+        if kind in ("UPGRADE", "EQUIP"):
+            gear = items[params.get("target", params["item"])]
+            features["valuable"] = gear.get("tier", 0) >= 3
         if kind in ("MOVE", "OPEN_DOOR"):
             features.update({goal: step == target for goal, step in routes.items()})
             features.update(repeated=min(6, visits[target]), fresh=target not in floor.visited,

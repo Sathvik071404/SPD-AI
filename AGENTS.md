@@ -237,3 +237,7 @@ Every coding agent must follow this sequence.
 8. Update next steps before finishing.
 9. Claim completion only for implemented and verified work.
 10. Leave a repository another agent can continue from. Keep detailed technical specifications in docs.
+
+### Phase B · Ranged actions
+
+Changed bridge/java/{Bridge,InventoryView,ItemActions,StepActions}.java, bridge/{benchmark,policy}.py, tests/java/InventoryTest.java and reports/STATUS.md. Repeated the documented benchmark, unit discovery and focused checks. 30 unit and two focused tests passed. Use the new ranged.pt actor with these descriptors. Older actor dimensions differ. Natural wand use and upgrade confirmation still need live checks.
